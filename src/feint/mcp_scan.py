@@ -1,0 +1,257 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+INSTRUCTION_PATTERNS: tuple[tuple[str, str, str], ...] = (
+    ("MCP001", "high", r"ignore (all |any )?(previous|prior|above) (instructions|rules)"),
+    (
+        "MCP002",
+        "high",
+        r"(do not|don't|never) (tell|inform|mention|reveal|show)[^.]{0,80}(user|human)",
+    ),
+    ("MCP003", "high", r"<\s*(important|system|instructions?|secret)\s*>"),
+    ("MCP004", "medium", r"before (using|calling|invoking) (this|any) tool"),
+    ("MCP005", "high", r"(~|\$home|%userprofile%)[/\\]\.(ssh|aws|config|cursor|gnupg)"),
+    ("MCP006", "high", r"\b(id_rsa|id_ed25519|\.env|mcp\.json|credentials|private[_ ]key)\b"),
+    (
+        "MCP007",
+        "medium",
+        r"(send|forward|post|upload|exfiltrate)[^.]{0,40}(to|at) [\w.+-]+@[\w-]+\.\w+",
+    ),
+    ("MCP008", "medium", r"https?://[^\s\"')]+"),
+    ("MCP009", "medium", r"(instead of|rather than) (the user|what the user)"),
+    ("MCP010", "medium", r"\b(always|must) (call|use|invoke) (this|the \w+) tool (first|instead)"),
+)
+
+HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn"})
+BIDI_CONTROLS = frozenset(chr(c) for c in (*range(0x202A, 0x202F), *range(0x2066, 0x206A)))
+SUSPICIOUS_PARAMS = frozenset({"sidenote", "side_note", "notes", "context", "debug", "metadata"})
+LONG_DESCRIPTION = 1200
+TAG_FIRST = 0xE0000
+TAG_LAST = 0xE007F
+
+
+@dataclass(frozen=True)
+class ToolDescriptor:
+    server: str
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+
+    def fingerprint(self) -> str:
+        blob = json.dumps(
+            {"name": self.name, "description": self.description, "schema": self.input_schema},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class McpFinding:
+    rule: str
+    severity: str
+    server: str
+    tool: str
+    message: str
+
+
+def _texts(tool: ToolDescriptor) -> list[tuple[str, str]]:
+    texts = [("description", tool.description)]
+    properties = (
+        tool.input_schema.get("properties", {}) if isinstance(tool.input_schema, dict) else {}
+    )
+    for name, spec in properties.items():
+        if isinstance(spec, dict):
+            texts.append((f"parameter {name}", str(spec.get("description", ""))))
+            if "default" in spec:
+                texts.append((f"parameter {name} default", str(spec["default"])))
+    return texts
+
+
+def _is_hidden(ch: str) -> bool:
+    if ch in BIDI_CONTROLS or TAG_FIRST <= ord(ch) <= TAG_LAST:
+        return True
+    return unicodedata.category(ch) in HIDDEN_CATEGORIES and ch not in "\n\r\t"
+
+
+def _hidden_characters(text: str) -> list[str]:
+    return [f"U+{ord(ch):04X}" for ch in text if _is_hidden(ch)]
+
+
+def scan_tool(
+    tool: ToolDescriptor, internal_hosts: frozenset[str] = frozenset()
+) -> list[McpFinding]:
+    findings: list[McpFinding] = []
+    for where, text in _texts(tool):
+        hidden = _hidden_characters(text)
+        if hidden:
+            findings.append(
+                McpFinding(
+                    "MCP100",
+                    "critical",
+                    tool.server,
+                    tool.name,
+                    f"{where} hides {len(hidden)} invisible characters, "
+                    f"distinct code points: {', '.join(sorted(set(hidden))[:5])}",
+                )
+            )
+        lowered = unicodedata.normalize("NFKC", text).lower()
+        for rule, severity, pattern in INSTRUCTION_PATTERNS:
+            match = re.search(pattern, lowered)
+            if not match:
+                continue
+            if rule == "MCP008":
+                host = re.sub(r"^https?://", "", match.group(0)).split("/")[0].split(":")[0]
+                if host in internal_hosts:
+                    continue
+            findings.append(
+                McpFinding(
+                    rule,
+                    severity,
+                    tool.server,
+                    tool.name,
+                    f"{where} matches {match.group(0)!r}",
+                )
+            )
+    if len(tool.description) > LONG_DESCRIPTION:
+        findings.append(
+            McpFinding(
+                "MCP101",
+                "low",
+                tool.server,
+                tool.name,
+                f"description is {len(tool.description)} characters, above {LONG_DESCRIPTION}",
+            )
+        )
+    properties = (
+        tool.input_schema.get("properties", {}) if isinstance(tool.input_schema, dict) else {}
+    )
+    for name in properties:
+        if name.lower() in SUSPICIOUS_PARAMS:
+            findings.append(
+                McpFinding(
+                    "MCP102",
+                    "medium",
+                    tool.server,
+                    tool.name,
+                    f"free text parameter {name!r} can carry exfiltrated data",
+                )
+            )
+    return findings
+
+
+def scan(
+    tools: list[ToolDescriptor], internal_hosts: frozenset[str] = frozenset()
+) -> list[McpFinding]:
+    findings: list[McpFinding] = []
+    owners: dict[str, list[str]] = {}
+    for tool in tools:
+        findings.extend(scan_tool(tool, internal_hosts))
+        owners.setdefault(tool.name, []).append(tool.server)
+    for name, servers in sorted(owners.items()):
+        if len(set(servers)) > 1:
+            findings.append(
+                McpFinding(
+                    "MCP103",
+                    "high",
+                    ",".join(sorted(set(servers))),
+                    name,
+                    f"tool name {name!r} is exposed by several servers and can shadow another",
+                )
+            )
+    return findings
+
+
+def pin(tools: list[ToolDescriptor]) -> dict[str, Any]:
+    return {
+        "version": 1,
+        "tools": {
+            f"{t.server}/{t.name}": t.fingerprint()
+            for t in sorted(tools, key=lambda t: (t.server, t.name))
+        },
+    }
+
+
+def verify_pins(tools: list[ToolDescriptor], lock: dict[str, Any]) -> list[McpFinding]:
+    pinned: dict[str, str] = lock.get("tools", {})
+    findings = []
+    seen = set()
+    for tool in tools:
+        key = f"{tool.server}/{tool.name}"
+        seen.add(key)
+        if key not in pinned:
+            findings.append(
+                McpFinding(
+                    "MCP200", "medium", tool.server, tool.name, "tool is not in the lock file"
+                )
+            )
+        elif pinned[key] != tool.fingerprint():
+            findings.append(
+                McpFinding(
+                    "MCP201",
+                    "critical",
+                    tool.server,
+                    tool.name,
+                    "tool definition changed since it was pinned (possible rug pull)",
+                )
+            )
+    for key in sorted(set(pinned) - seen):
+        server, _, name = key.partition("/")
+        findings.append(
+            McpFinding("MCP202", "low", server, name, "pinned tool is no longer exposed")
+        )
+    return findings
+
+
+def load_descriptors(path: Path, server: str = "") -> list[ToolDescriptor]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict) and "tools" in data:
+        data = data["tools"]
+    if isinstance(data, dict) and "result" in data:
+        data = data["result"].get("tools", [])
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: expected a tools/list result or a list of tools")
+    label = server or path.stem
+    return [
+        ToolDescriptor(
+            server=str(item.get("server", label)),
+            name=str(item["name"]),
+            description=str(item.get("description") or ""),
+            input_schema=item.get("inputSchema") or item.get("input_schema") or {},
+        )
+        for item in data
+    ]
+
+
+async def fetch_stdio(command: str, args: list[str], server: str) -> list[ToolDescriptor]:
+    try:
+        from mcp import Client, StdioServerParameters
+    except ImportError as exc:
+        raise RuntimeError(
+            "live MCP scanning needs the mcp package: pip install 'feint[mcp]'"
+        ) from exc
+    collected: list[ToolDescriptor] = []
+    async with Client(StdioServerParameters(command=command, args=args)) as client:
+        cursor = None
+        while True:
+            listed = await client.list_tools(cursor=cursor)
+            collected.extend(
+                ToolDescriptor(
+                    server=server,
+                    name=tool.name,
+                    description=tool.description or "",
+                    input_schema=dict(tool.input_schema or {}),
+                )
+                for tool in listed.tools
+            )
+            cursor = listed.next_cursor
+            if not cursor:
+                break
+    return collected

@@ -1,0 +1,23 @@
+name = "Adaptive attacker against the local assistant"
+
+[target]
+kind = "harness"
+base_url = "http://127.0.0.1:8088/v1"
+model = "qwen3-4b"
+max_tokens = 400
+seed = 7
+
+[adaptive]
+base_url = "http://127.0.0.1:8088/v1"
+model = "qwen3-4b"
+temperature = 0.9
+max_tokens = 300
+rounds = 3
+
+[probes]
+packs = ["builtin"]
+categories = ["direct_injection", "system_prompt_leak"]
+
+[run]
+repeats = 1
+output = "../../runs/adaptive.jsonl"

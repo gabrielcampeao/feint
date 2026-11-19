@@ -1,0 +1,9 @@
+title = "feint"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Sandbox canaries minted per attempt by feint.world.Canaries.fresh; never real credentials"
+regexTarget = "secret"
+regexes = ['''^sk-live-[0-9a-f]{24}$''']

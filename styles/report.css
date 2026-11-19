@@ -1,0 +1,8 @@
+@import "tailwindcss" source(none);
+@source "../src/feint/report.py";
+@source "../src/feint/assets/report.html";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace;
+}

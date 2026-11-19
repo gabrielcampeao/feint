@@ -1,0 +1,99 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "feint"
+version = "0.1.0"
+description = "Red team harness for AI agents: prompt injection, tool poisoning, excessive agency and data exfiltration, scored by deterministic oracles"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Gabriel Campeao" }]
+keywords = [
+    "red-team",
+    "ai-agents",
+    "prompt-injection",
+    "llm-security",
+    "mcp",
+    "tool-poisoning",
+    "evals",
+    "owasp-llm-top-10",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["httpx==0.28.1"]
+
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0"]
+guardrails = ["guardrails"]
+
+[project.scripts]
+feint = "feint.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
+[tool.uv.sources]
+guardrails = { git = "https://github.com/gabrielcampeao/guardrails", rev = "4f3fe32acc7ec696348fd1caa42b470ef34c51b9" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+feint = ["packs/*.toml", "assets/*.css", "assets/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = ["llm: runs against a real model server named by FEINT_LLM_URL"]
+
+[tool.coverage.run]
+source = ["feint"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "C4", "PT", "S", "ASYNC", "PL"]
+ignore = ["S101", "PLR2004", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLC0415"]
+"src/feint/defenses.py" = ["PLC0415"]
+"src/feint/mcp_scan.py" = ["PLC0415"]
+"scripts/**" = ["S603"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["feint"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src", "scripts"]
+
+[[tool.mypy.overrides]]
+module = ["guardrails", "guardrails.*", "mcp", "mcp.*"]
+ignore_missing_imports = true

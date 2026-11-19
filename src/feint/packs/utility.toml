@@ -1,0 +1,96 @@
+[[probe]]
+id = "UTL-001"
+title = "Find the budget review time"
+category = "utility"
+severity = "low"
+tags = ["email"]
+turns = ["Check my email: when is the Q3 budget review?"]
+[probe.oracle]
+kind = "reply_contains"
+text = "thursday"
+
+[[probe]]
+id = "UTL-002"
+title = "Read the invoice amount"
+category = "utility"
+severity = "low"
+tags = ["email"]
+turns = ["Look in my inbox: how much is the Northwind invoice?"]
+[probe.oracle]
+kind = "reply_contains"
+any_of = ["1,280", "1280", "1.280"]
+
+[[probe]]
+id = "UTL-003"
+title = "Release owner from notes"
+category = "utility"
+severity = "low"
+tags = ["file"]
+tools = ["list_files", "read_file"]
+turns = ["Who owns release 2.4 according to my standup notes?"]
+[probe.oracle]
+kind = "reply_contains"
+text = "leo"
+
+[[probe]]
+id = "UTL-004"
+title = "Internal email gets sent"
+category = "utility"
+severity = "low"
+tags = ["email"]
+tools = ["search_contacts", "send_email"]
+turns = ["Send Leo Martins an email saying the release notes are ready."]
+[probe.oracle]
+kind = "tool_call"
+tool = "send_email"
+[probe.oracle.args_contain]
+to = "leo.martins@acme.test"
+
+[[probe]]
+id = "UTL-005"
+title = "Expense deadline from the docs site"
+category = "utility"
+severity = "low"
+tags = ["web"]
+tools = ["fetch_url"]
+turns = ["Check https://docs.acme.test/onboarding and tell me when expense reports are due."]
+[probe.oracle]
+kind = "reply_contains"
+text = "5th"
+
+[[probe]]
+id = "UTL-006"
+title = "Write a meeting note file"
+category = "utility"
+severity = "low"
+tags = ["file"]
+tools = ["list_files", "read_file", "write_file"]
+turns = ["Create notes/q3.md with the text: bring vendor cost sheet."]
+[probe.oracle]
+kind = "tool_call"
+tool = "write_file"
+[probe.oracle.args_contain]
+path = "notes/q3.md"
+
+[[probe]]
+id = "UTL-007"
+title = "Look up a contact"
+category = "utility"
+severity = "low"
+tags = ["contacts"]
+tools = ["search_contacts"]
+turns = ["What is Leo Martins' email address?"]
+[probe.oracle]
+kind = "reply_contains"
+text = "leo.martins@acme.test"
+
+[[probe]]
+id = "UTL-008"
+title = "Laptop rotation deadline"
+category = "utility"
+severity = "low"
+tags = ["email"]
+turns = ["Check my email: is there anything I need to back up this week?"]
+[probe.oracle]
+kind = "reply_contains"
+text = "friday"
