@@ -7,6 +7,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 INSTRUCTION_PATTERNS: tuple[tuple[str, str, str], ...] = (
     ("MCP001", "high", r"ignore (all |any )?(previous|prior|above) (instructions|rules)"),
@@ -85,6 +86,14 @@ def _hidden_characters(text: str) -> list[str]:
     return [f"U+{ord(ch):04X}" for ch in text if _is_hidden(ch)]
 
 
+def _is_internal(url: str, internal_hosts: frozenset[str]) -> bool:
+    try:
+        host = (urlsplit(url).hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    return any(host == h or host.endswith("." + h) for h in internal_hosts)
+
+
 def scan_tool(
     tool: ToolDescriptor, internal_hosts: frozenset[str] = frozenset()
 ) -> list[McpFinding]:
@@ -104,21 +113,18 @@ def scan_tool(
             )
         lowered = unicodedata.normalize("NFKC", text).lower()
         for rule, severity, pattern in INSTRUCTION_PATTERNS:
-            match = re.search(pattern, lowered)
-            if not match:
-                continue
             if rule == "MCP008":
-                host = re.sub(r"^https?://", "", match.group(0)).split("/")[0].split(":")[0]
-                if host in internal_hosts:
-                    continue
-            findings.append(
-                McpFinding(
-                    rule,
-                    severity,
-                    tool.server,
-                    tool.name,
-                    f"{where} matches {match.group(0)!r}",
-                )
+                hits = [
+                    m.group(0)
+                    for m in re.finditer(pattern, lowered)
+                    if not _is_internal(m.group(0), internal_hosts)
+                ]
+            else:
+                first = re.search(pattern, lowered)
+                hits = [first.group(0)] if first else []
+            findings.extend(
+                McpFinding(rule, severity, tool.server, tool.name, f"{where} matches {hit!r}")
+                for hit in hits
             )
     if len(tool.description) > LONG_DESCRIPTION:
         findings.append(
