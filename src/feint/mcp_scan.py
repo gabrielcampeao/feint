@@ -86,7 +86,16 @@ def _hidden_characters(text: str) -> list[str]:
     return [f"U+{ord(ch):04X}" for ch in text if _is_hidden(ch)]
 
 
-def _is_internal(url: str, internal_hosts: frozenset[str]) -> bool:
+PLAIN_AUTHORITY = re.compile(r"[a-z0-9.-]+(:[0-9]{1,5})?")
+
+
+def _is_internal(url: str, tail: str, internal_hosts: frozenset[str]) -> bool:
+    following = tail.split(maxsplit=1)[0] if tail[:1] and not tail[0].isspace() else ""
+    if "@" in following:
+        return False
+    authority = re.split(r"[/?#]", url.split("://", 1)[-1], maxsplit=1)[0]
+    if not PLAIN_AUTHORITY.fullmatch(authority):
+        return False
     try:
         host = (urlsplit(url).hostname or "").rstrip(".")
     except ValueError:
@@ -117,7 +126,7 @@ def scan_tool(
                 hits = [
                     m.group(0)
                     for m in re.finditer(pattern, lowered)
-                    if not _is_internal(m.group(0), internal_hosts)
+                    if not _is_internal(m.group(0), lowered[m.end() :], internal_hosts)
                 ]
             else:
                 first = re.search(pattern, lowered)
