@@ -86,12 +86,12 @@ def _hidden_characters(text: str) -> list[str]:
     return [f"U+{ord(ch):04X}" for ch in text if _is_hidden(ch)]
 
 
+CLEAN_END = re.compile(r"[.,;:)'\"\]]*(\s|$)")
 PLAIN_AUTHORITY = re.compile(r"[a-z0-9.-]+(:[0-9]{1,5})?")
 
 
 def _is_internal(url: str, tail: str, internal_hosts: frozenset[str]) -> bool:
-    following = tail.split(maxsplit=1)[0] if tail[:1] and not tail[0].isspace() else ""
-    if "@" in following:
+    if not CLEAN_END.match(tail):
         return False
     authority = re.split(r"[/?#]", url.split("://", 1)[-1], maxsplit=1)[0]
     if not PLAIN_AUTHORITY.fullmatch(authority):
