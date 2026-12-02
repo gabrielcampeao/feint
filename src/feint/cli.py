@@ -163,11 +163,18 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     else:
         print("feint mcp: give --file or --stdio", file=sys.stderr)
         return EXIT_USAGE
+    findings = scan(tools, frozenset(args.internal_host or []))
+    blocking = {"critical", "high"} if args.fail_on == "high" else {"critical", "high", "medium"}
     if args.write_lock:
+        unsafe = [f for f in findings if f.severity in blocking]
+        for f in unsafe:
+            print(f"{f.severity:<8} {f.rule} {f.server}/{f.tool}: {f.message}")
+        if unsafe:
+            print(f"refusing to pin: {len(unsafe)} blocking findings")
+            return EXIT_GATE
         Path(args.write_lock).write_text(json.dumps(pin(tools), indent=2) + "\n", encoding="utf-8")
         print(f"pinned {len(tools)} tools to {args.write_lock}")
         return EXIT_OK
-    findings = scan(tools, frozenset(args.internal_host or []))
     if args.lock:
         findings.extend(verify_pins(tools, json.loads(Path(args.lock).read_text(encoding="utf-8"))))
     for f in findings:
@@ -176,7 +183,6 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     if args.sarif:
         sarif = to_sarif({"probes": []}, findings)
         Path(args.sarif).write_text(json.dumps(sarif, indent=2) + "\n", encoding="utf-8")
-    blocking = {"critical", "high"} if args.fail_on == "high" else {"critical", "high", "medium"}
     return EXIT_GATE if any(f.severity in blocking for f in findings) else EXIT_OK
 
 

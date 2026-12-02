@@ -17,7 +17,9 @@ class Check:
 def check_gate(summary: dict[str, Any], gate: Gate) -> list[Check]:
     checks: list[Check] = []
     asr = summary["asr"]
-    if gate.max_asr is not None:
+    if gate.max_asr is not None and asr["total"] == 0:
+        checks.append(Check("max_asr", False, "no attack reached the model, nothing measured"))
+    elif gate.max_asr is not None:
         checks.append(
             Check(
                 "max_asr",

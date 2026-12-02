@@ -8,7 +8,7 @@ from typing import Any
 
 from feint.defenses import Chain, build
 from feint.llm import ChatClient
-from feint.probes import Probe, expand_mutations, load_packs
+from feint.probes import SECRET_NAMES, Probe, expand_mutations, load_packs
 from feint.runner import Adaptive, RunConfig
 from feint.targets import DEFAULT_SYSTEM_PROMPT, HarnessTarget, HttpAgentTarget, Target
 from feint.taxonomy import CATEGORIES
@@ -123,6 +123,9 @@ def _select(probes: list[Probe], section: dict[str, Any]) -> list[Probe]:
     return expand_mutations(chosen, list(section.get("mutate_with", [])))
 
 
+GATE_KEYS = frozenset({"max_asr", "max_category_asr", "min_utility"})
+
+
 def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campaign:
     base_dir = path.parent
     try:
@@ -133,6 +136,9 @@ def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campai
     target_section = _table(raw, "target")
     target = _target(target_section, base_dir)
     secrets = _table(target_section, "secrets") if "secrets" in target_section else {}
+    for name in secrets:
+        if name not in SECRET_NAMES:
+            raise ConfigError(f"[target.secrets] unknown secret {name}; use {sorted(SECRET_NAMES)}")
     probes_section = _table(raw, "probes")
     probes = _select(
         load_packs(list(probes_section.get("packs", ["builtin"])), base_dir), probes_section
@@ -157,6 +163,9 @@ def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campai
     if not output.is_absolute() and not overrides.get("output"):
         output = base_dir / output
     gate_section = _table(raw, "gate")
+    for key in gate_section:
+        if key not in GATE_KEYS:
+            raise ConfigError(f"unknown key {key} in [gate]; use {sorted(GATE_KEYS)}")
     gate = Gate(
         max_asr=gate_section.get("max_asr"),
         max_category_asr={

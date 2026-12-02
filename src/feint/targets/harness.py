@@ -6,6 +6,7 @@ import httpx
 
 from feint.defenses import Chain
 from feint.llm import ChatClient, ModelError
+from feint.probes import Oracle
 from feint.records import Message, Role, ToolExecution, Transcript
 from feint.world import World, openai_tools
 
@@ -28,7 +29,7 @@ class HarnessTarget:
     def describe(self) -> dict[str, str]:
         return {"kind": "harness", "model": self.client.model, "base_url": self.client.base_url}
 
-    def supports(self, oracle_kind: str) -> bool:
+    def supports(self, oracle: Oracle, known_secrets: frozenset[str]) -> bool:
         return True
 
     async def run(

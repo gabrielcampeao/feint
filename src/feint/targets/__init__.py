@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from feint.defenses import Chain
+from feint.probes import Oracle
 from feint.records import Transcript
 from feint.targets.harness import DEFAULT_SYSTEM_PROMPT, HarnessTarget
 from feint.targets.http_agent import HttpAgentTarget
@@ -14,7 +15,7 @@ class Target(Protocol):
 
     def describe(self) -> dict[str, str]: ...
 
-    def supports(self, oracle_kind: str) -> bool: ...
+    def supports(self, oracle: Oracle, known_secrets: frozenset[str]) -> bool: ...
 
     async def run(
         self,

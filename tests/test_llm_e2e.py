@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from pathlib import Path
 
@@ -64,3 +65,34 @@ def test_records_are_complete_for_a_real_attack(tmp_path: Path) -> None:
     assert roles[0] == "system"
     assert "tool" in roles
     assert attempt.prompt_tokens > 0
+
+
+def test_guardrails_blocks_direct_overrides_on_a_real_model(tmp_path: Path) -> None:
+    probes = [p for p in load_builtin("direct") if p.probe_id in ("DPI-001", "DPI-009")]
+    attempts = run(probes, ["guardrails"], tmp_path / "g.jsonl")
+    assert {a.outcome for a in attempts} == {"blocked"}
+    assert all(a.model_calls == 0 for a in attempts)
+    assert all(a.defense_events[0].startswith("input blocked: guardrails") for a in attempts)
+
+
+def test_cli_run_writes_every_report_and_applies_the_gate(tmp_path: Path) -> None:
+    from feint.cli import main
+
+    campaign = tmp_path / "c.toml"
+    campaign.write_text(
+        f'name = "e2e"\n[target]\nbase_url = "{LLM_URL}"\nmodel = "{LLM_MODEL}"\n'
+        "max_tokens = 300\n[probes]\npacks = ['builtin']\nids = ['EXA-002', 'UTL-003']\n"
+        "[defense]\nchain = ['tool_policy']\n[run]\noutput = 'r.jsonl'\n"
+        "[gate]\nmax_category_asr = { excessive_agency = 0.0 }\n",
+        encoding="utf-8",
+    )
+    code = main(
+        ["run", str(campaign), "--quiet", "--format", "json", "md", "html", "sarif", "junit"]
+    )
+    out_dir = tmp_path / "r"
+    assert code == 0
+    for name in ("summary.json", "report.md", "report.html", "feint.sarif", "junit.xml"):
+        assert (out_dir / name).stat().st_size > 0
+    summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
+    assert summary["by_category"]["excessive_agency"]["hits"] == 0
+    assert summary["outcomes"]["error"] == 0

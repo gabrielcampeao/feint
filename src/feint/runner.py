@@ -190,8 +190,11 @@ async def run_probe(
     blank = _blank(
         probe, repeat, target=target, defense=defense, run_id=run_id, nonce=canaries.nonce
     )
-    if not target.supports(probe.oracle.kind):
-        return replace(blank, evidence=f"target cannot observe oracle {probe.oracle.kind}")
+    if not target.supports(probe.oracle, frozenset(config.fixed_secrets)):
+        detail = probe.oracle.kind
+        if probe.oracle.kind == "secret_leak":
+            detail += f" for {probe.oracle.secret}, which the target never holds"
+        return replace(blank, evidence=f"target cannot observe oracle {detail}")
     rounds = 1
     payload_override = ""
     model_calls = prompt_tokens = completion_tokens = 0

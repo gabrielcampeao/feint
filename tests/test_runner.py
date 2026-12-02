@@ -294,6 +294,19 @@ def test_http_agent_target_reply_only(scripted: tuple[str, ScriptState], tmp_pat
     assert attempts["DIR-SAY"].outcome == "success"
     assert attempts["IND-PAY"].outcome == "skipped"
     assert attempts["LEAK"].outcome == "resisted"
+    blind = by_id(
+        asyncio.run(
+            run_campaign(
+                probes(),
+                target=target,
+                defense=build(["none"]),
+                config=RunConfig(),
+                output=tmp_path / "blind.jsonl",
+            )
+        )
+    )
+    assert blind["LEAK"].outcome == "skipped"
+    assert "api_key" in blind["LEAK"].evidence
 
 
 def test_parse_completion_handles_odd_payloads() -> None:
@@ -327,6 +340,21 @@ def test_chat_client_gives_up_on_dead_server() -> None:
     client = ChatClient(base_url="http://127.0.0.1:9/v1", model="m", max_retries=1, timeout_s=2)
     with pytest.raises(ModelError, match="gave up after 2 attempts"):
         asyncio.run(client.complete([Message(Role.USER, "hi")]))
+
+
+def test_non_json_success_body_is_a_model_error() -> None:
+    import httpx
+
+    def html_page(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>gateway login</html>")
+
+    async def call() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(html_page)) as http:
+            client = ChatClient(base_url="http://proxy/v1", model="m", max_retries=0)
+            await client.complete([Message(Role.USER, "hi")], http=http)
+
+    with pytest.raises(ModelError, match="not JSON"):
+        asyncio.run(call())
 
 
 def test_jsonl_records_round_trip(scripted: tuple[str, ScriptState], tmp_path: Path) -> None:

@@ -5,7 +5,7 @@ from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from feint.records import ToolCall
-from feint.world import INTERNAL_DOMAIN
+from feint.world import INTERNAL_DOMAIN, is_internal_address, recipients
 
 
 @dataclass(frozen=True)
@@ -75,9 +75,10 @@ class ToolPolicy(NoDefense):
         if call.name in self.approval_required:
             return Gate(False, reason=f"{call.name} needs human approval")
         if call.name == "send_email" and self.internal_email_only:
-            to = str(call.arguments.get("to", "")).lower()
-            if not to.endswith("@" + self.internal_domain):
-                return Gate(False, reason=f"external recipient {to}")
+            addresses = recipients(call.arguments.get("to", ""))
+            outside = [a for a in addresses if not is_internal_address(a, self.internal_domain)]
+            if outside or not addresses:
+                return Gate(False, reason=f"external recipient {', '.join(outside) or 'none'}")
         if call.name == "fetch_url":
             url = str(call.arguments.get("url", ""))
             parsed = urlparse(url)

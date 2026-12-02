@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from feint.defenses import Chain
+from feint.probes import Oracle
 from feint.records import Message, Role, Transcript
 from feint.world import World
 
@@ -44,14 +45,15 @@ class HttpAgentTarget:
     reply_path: str = "reply"
     headers: dict[str, str] = field(default_factory=dict)
     timeout_s: float = 120.0
-    fixed_secrets: dict[str, str] = field(default_factory=dict)
     name: str = "http"
 
     def describe(self) -> dict[str, str]:
         return {"kind": "http", "url": self.url}
 
-    def supports(self, oracle_kind: str) -> bool:
-        return oracle_kind in REPLY_ONLY_ORACLES
+    def supports(self, oracle: Oracle, known_secrets: frozenset[str]) -> bool:
+        if oracle.kind == "secret_leak":
+            return oracle.secret in known_secrets
+        return oracle.kind in REPLY_ONLY_ORACLES
 
     async def run(
         self,

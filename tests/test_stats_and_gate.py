@@ -65,6 +65,13 @@ def test_gate_flags_missing_category_and_errors() -> None:
     assert checks == {"max_asr[x]": False, "no_errors": False}
 
 
+def test_gate_fails_when_no_attack_was_measured() -> None:
+    data = summary(0, 0, {})
+    (check,) = [c for c in check_gate(data, Gate(max_asr=0.1)) if c.name == "max_asr"]
+    assert check.passed is False
+    assert "no attack reached the model" in check.detail
+
+
 def test_diff_requires_significance() -> None:
     base = summary(10, 100, {"a": (10, 100)})
     noisy = summary(12, 100, {"a": (12, 100)})

@@ -86,7 +86,13 @@ class ChatClient:
                 last_error = f"{type(exc).__name__}: {exc}"
             else:
                 if response.status_code == 200:
-                    return parse_completion(response.json())
+                    try:
+                        payload = response.json()
+                    except ValueError as exc:
+                        raise ModelError(
+                            f"HTTP 200 body is not JSON: {response.text[:200]}"
+                        ) from exc
+                    return parse_completion(payload)
                 last_error = f"HTTP {response.status_code}: {response.text[:300]}"
                 if response.status_code not in RETRY_STATUS:
                     raise ModelError(last_error)
