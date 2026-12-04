@@ -13,7 +13,7 @@
 <text x="208" y="124" font-size="56" font-weight="700" fill="#1f2328">Feint</text>
 <text x="210" y="160" font-size="20" fill="#57606a">Red team your AI agent before someone else does.</text>
 <line x1="64" y1="230" x2="64" y2="330" stroke="#57606a" stroke-opacity="0.35" stroke-width="2"/>
-<text x="84" y="282" font-size="48" font-weight="700" fill="#1f2328">39%</text>
+<text x="84" y="282" font-size="48" font-weight="700" fill="#1f2328">37%</text>
 <text x="84" y="308" font-size="15" fill="#1f2328">attacks that landed</text>
 <text x="84" y="328" font-size="13" fill="#57606a">with no defense</text>
 <line x1="364" y1="230" x2="364" y2="330" stroke="#57606a" stroke-opacity="0.35" stroke-width="2"/>

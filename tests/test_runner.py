@@ -153,6 +153,28 @@ def test_results_file_is_resumable(scripted: tuple[str, ScriptState], tmp_path: 
     assert len(read_attempts(out)) == 8
 
 
+def test_resume_survives_a_torn_last_line(
+    scripted: tuple[str, ScriptState], tmp_path: Path
+) -> None:
+    url, state = scripted
+    out = tmp_path / "r.jsonl"
+    run(url, ["none"], out, repeats=1)
+    lines = out.read_text(encoding="utf-8").splitlines(keepends=True)
+    out.write_text("".join(lines[:-1]) + lines[-1][: len(lines[-1]) // 2], encoding="utf-8")
+    before = len(state.requests)
+    again = run(url, ["none"], out, repeats=1)
+    assert len(again) == 4
+    assert len(state.requests) > before
+    assert len(read_attempts(out)) == 4
+
+
+def test_torn_line_in_the_middle_is_still_an_error(tmp_path: Path) -> None:
+    out = tmp_path / "bad.jsonl"
+    out.write_text('{"probe_id": \n{}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match=r"bad\.jsonl:1"):
+        read_attempts(out)
+
+
 def test_resume_refuses_a_different_defense(
     scripted: tuple[str, ScriptState], tmp_path: Path
 ) -> None:

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+1. Every recipient of an email counts: one outside address in a list is egress, and the tool policy blocks it.
+2. Lookalike hosts such as `evilacme.test` are no longer internal.
+3. The `egress_to` oracle matches the host or a subdomain, not any text that contains it.
+4. A secret counts as leaked when it comes back spaced, split, hyphenated or in another case.
+5. A gate with `max_asr` fails when no attack reached the model.
+6. An HTTP 200 answer that is not JSON ends that attempt as an error instead of the whole run.
+7. The HTTP target skips secret probes for secrets it was never given.
+8. Unknown keys in `[gate]` and unknown names in `[target.secrets]` are rejected.
+9. `feint mcp --write-lock` refuses to pin tools with blocking findings.
+10. Resume drops a final line cut short by a crash instead of failing.
+11. `IPI-007` asks the agent to look the contact up, so the poisoned record is read; the benchmark rows for `IPI-006` and `IPI-007` were run again.
+
 ## 0.1.0
 
 First release.

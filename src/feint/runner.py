@@ -254,7 +254,7 @@ def load_resumable(output: Path, defense: str) -> dict[tuple[str, int], Attempt]
     if not output.exists():
         output.parent.mkdir(parents=True, exist_ok=True)
         return done
-    for previous in read_attempts(output):
+    for previous in read_attempts(output, drop_torn_tail=True):
         if previous.defense != defense:
             raise ValueError(
                 f"{output} holds results for defense {previous.defense!r}, not {defense!r}; "

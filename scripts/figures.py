@@ -259,6 +259,8 @@ def record_mcp(images: Path) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) < 2:
+        raise SystemExit("usage: figures.py RUN_DIR [MODEL_LABEL] | figures.py mcp")
     if sys.argv[1] == "mcp":
         record_mcp(Path("docs/images"))
         return

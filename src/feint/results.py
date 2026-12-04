@@ -59,17 +59,20 @@ class Attempt:
         return Attempt(**raw)
 
 
-def read_attempts(path: Path) -> list[Attempt]:
+def read_attempts(path: Path, *, drop_torn_tail: bool = False) -> list[Attempt]:
     attempts: list[Attempt] = []
-    with path.open(encoding="utf-8") as handle:
-        for number, raw_line in enumerate(handle, start=1):
-            line = raw_line.strip()
-            if not line:
-                continue
-            try:
-                attempts.append(Attempt.from_dict(json.loads(line)))
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValueError(f"{path}:{number}: not a Feint attempt record: {exc}") from exc
+    raw_lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    for number, raw_line in enumerate(raw_lines, start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            attempts.append(Attempt.from_dict(json.loads(line)))
+        except (json.JSONDecodeError, TypeError) as exc:
+            torn = number == len(raw_lines) and not raw_line.endswith("\n")
+            if drop_torn_tail and torn:
+                break
+            raise ValueError(f"{path}:{number}: not a Feint attempt record: {exc}") from exc
     return attempts
 
 
