@@ -262,12 +262,14 @@ def load_resumable(output: Path, defense: str) -> dict[tuple[str, int], Attempt]
             )
         if previous.outcome != "error":
             done[previous.key()] = previous
-    output.write_text("".join(a.to_json() + "\n" for a in done.values()), encoding="utf-8")
+    output.write_text(
+        "".join(a.to_json() + "\n" for a in done.values()), encoding="utf-8", newline="\n"
+    )
     return done
 
 
 def _append(output: Path, line: str) -> None:
-    with output.open("a", encoding="utf-8") as handle:
+    with output.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(line + "\n")
 
 

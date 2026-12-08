@@ -26,6 +26,27 @@ STATUS="success"
   echo "=== TESTS ==="
   uv run --frozen pytest -q --cov --cov-fail-under=90 || RC=1
   echo ""
+  echo "=== OTHER PYTHONS ==="
+  for version in 3.11 3.13; do
+    echo "python $version"
+    UV_PROJECT_ENVIRONMENT=".venv-$version" uv run -q -p "$version" --all-extras --frozen \
+      pytest -q -p no:cacheprovider -m "not llm" || RC=1
+  done
+  echo ""
+  echo "=== INSTALLED WHEEL ==="
+  WHEEL_DIR="$(mktemp -d)"
+  if uv build -q --wheel -o "$WHEEL_DIR/dist" && uv venv -q -p 3.12 "$WHEEL_DIR/venv" \
+    && uv pip install -q -p "$WHEEL_DIR/venv" "$WHEEL_DIR"/dist/*.whl; then
+    FEINT_BIN="$(ls "$WHEEL_DIR"/venv/{bin,Scripts}/feint* 2>/dev/null | head -n 1)"
+    (cd "$WHEEL_DIR" && "$FEINT_BIN" --version && "$FEINT_BIN" probes >/dev/null \
+      && "$FEINT_BIN" report "$ROOT_DIR/docs/benchmarks/qwen3-4b/guardrails.jsonl" \
+        --out "$WHEEL_DIR/report" --format html json >/dev/null \
+      && test -s "$WHEEL_DIR/report/report.html" && echo "wheel works") || RC=1
+  else
+    RC=1
+  fi
+  rm -rf "$WHEEL_DIR"
+  echo ""
   echo "=== REAL MODEL ==="
   if [ -n "${FEINT_LLM_URL:-}" ] && curl -sf "${FEINT_LLM_URL%/v1}/health" >/dev/null; then
     uv run --frozen pytest -q -m llm || RC=1

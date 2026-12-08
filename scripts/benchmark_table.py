@@ -111,10 +111,10 @@ def chart(rows: list[tuple[str, dict[str, Any]]]) -> str:
 def main() -> None:
     root = Path(sys.argv[1])
     rows = load(root)
-    (root / "README.md").write_text(table(rows), encoding="utf-8")
+    (root / "README.md").write_text(table(rows), encoding="utf-8", newline="\n")
     images = Path("docs/images")
     images.mkdir(parents=True, exist_ok=True)
-    (images / "benchmark.svg").write_text(chart(rows), encoding="utf-8")
+    (images / "benchmark.svg").write_text(chart(rows), encoding="utf-8", newline="\n")
     print(table(rows))
 
 

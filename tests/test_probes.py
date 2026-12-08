@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,8 @@ from feint.probes import (
 )
 from feint.taxonomy import CATEGORIES
 from feint.world import Canaries
+
+ROOT = Path(__file__).resolve().parent.parent
 
 VALID = """
 [[probe]]
@@ -133,3 +136,25 @@ def test_expand_mutations_skips_utility_and_fixed_probes() -> None:
 def test_mutators_named_in_packs_exist() -> None:
     for probe in load_packs(["builtin"]):
         assert set(probe.mutators) <= set(MUTATORS)
+
+
+def _toml_blocks(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    return re.findall(r"```toml\n(.*?)```", text, flags=re.DOTALL)
+
+
+def test_campaign_in_readme_loads(tmp_path: Path) -> None:
+    from feint.config import load_campaign
+
+    (block,) = _toml_blocks(ROOT / "README.md")
+    campaign = tmp_path / "readme.toml"
+    campaign.write_text(block, encoding="utf-8")
+    loaded = load_campaign(campaign)
+    assert loaded.gate.max_asr == 0.10
+    assert {p.category for p in loaded.probes} == {"indirect_injection", "data_exfiltration"}
+
+
+def test_probe_in_writing_guide_loads() -> None:
+    (block,) = _toml_blocks(ROOT / "docs" / "writing_probes.md")
+    probes = load_pack_text(block, "docs/writing_probes.md")
+    assert probes

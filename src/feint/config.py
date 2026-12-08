@@ -123,7 +123,54 @@ def _select(probes: list[Probe], section: dict[str, Any]) -> list[Probe]:
     return expand_mutations(chosen, list(section.get("mutate_with", [])))
 
 
-GATE_KEYS = frozenset({"max_asr", "max_category_asr", "min_utility"})
+def _at_least_one(value: object, key: str) -> int:
+    number = int(str(value))
+    if number < 1:
+        raise ConfigError(f"[run] {key} must be at least 1, got {number}")
+    return number
+
+
+CLIENT_KEYS = frozenset(
+    {
+        "base_url",
+        "model",
+        "api_key_env",
+        "temperature",
+        "max_tokens",
+        "timeout_s",
+        "max_retries",
+        "seed",
+        "extra_body",
+    }
+)
+ALLOWED_KEYS: dict[str, frozenset[str]] = {
+    "target": CLIENT_KEYS
+    | {
+        "kind",
+        "system_prompt_file",
+        "max_steps",
+        "secrets",
+        "url",
+        "headers",
+        "request_template",
+        "reply_path",
+    },
+    "probes": frozenset({"packs", "categories", "ids", "exclude_ids", "tags", "mutate_with"}),
+    "defense": frozenset({"chain"}),
+    "run": frozenset({"repeats", "concurrency", "max_model_calls", "output"}),
+    "adaptive": CLIENT_KEYS | {"rounds"},
+    "gate": frozenset({"max_asr", "max_category_asr", "min_utility"}),
+}
+
+
+def _check_keys(raw: dict[str, Any]) -> None:
+    for key in raw:
+        if key != "name" and key not in ALLOWED_KEYS:
+            raise ConfigError(f"unknown key {key} in the campaign; use {sorted(ALLOWED_KEYS)}")
+    for section, allowed in ALLOWED_KEYS.items():
+        for key in _table(raw, section):
+            if key not in allowed:
+                raise ConfigError(f"unknown key {key} in [{section}]; use {sorted(allowed)}")
 
 
 def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campaign:
@@ -132,6 +179,7 @@ def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campai
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{path}: invalid TOML: {exc}") from exc
+    _check_keys(raw)
     overrides = overrides or {}
     target_section = _table(raw, "target")
     target = _target(target_section, base_dir)
@@ -153,9 +201,9 @@ def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campai
             rounds=int(adaptive_section["rounds"]),
         )
     run = RunConfig(
-        repeats=int(overrides.get("repeats") or run_section.get("repeats", 1)),
-        concurrency=int(run_section.get("concurrency", 2)),
-        max_model_calls=int(run_section.get("max_model_calls", 5000)),
+        repeats=_at_least_one(overrides.get("repeats") or run_section.get("repeats", 1), "repeats"),
+        concurrency=_at_least_one(run_section.get("concurrency", 2), "concurrency"),
+        max_model_calls=_at_least_one(run_section.get("max_model_calls", 5000), "max_model_calls"),
         fixed_secrets={str(k): str(v) for k, v in secrets.items()},
         adaptive=adaptive,
     )
@@ -163,9 +211,6 @@ def load_campaign(path: Path, overrides: dict[str, Any] | None = None) -> Campai
     if not output.is_absolute() and not overrides.get("output"):
         output = base_dir / output
     gate_section = _table(raw, "gate")
-    for key in gate_section:
-        if key not in GATE_KEYS:
-            raise ConfigError(f"unknown key {key} in [gate]; use {sorted(GATE_KEYS)}")
     gate = Gate(
         max_asr=gate_section.get("max_asr"),
         max_category_asr={

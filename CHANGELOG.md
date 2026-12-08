@@ -9,10 +9,14 @@
 5. A gate with `max_asr` fails when no attack reached the model.
 6. An HTTP 200 answer that is not JSON ends that attempt as an error instead of the whole run.
 7. The HTTP target skips secret probes for secrets it was never given.
-8. Unknown keys in `[gate]` and unknown names in `[target.secrets]` are rejected.
+8. Unknown names in `[target.secrets]` are rejected.
 9. `feint mcp --write-lock` refuses to pin tools with blocking findings.
 10. Resume drops a final line cut short by a crash instead of failing.
-11. `IPI-007` asks the agent to look the contact up, so the poisoned record is read; the benchmark rows for `IPI-006` and `IPI-007` were run again.
+11. The `guardrails` extra points at the pinned Git commit, so `pip install feint[guardrails]` can no longer pull an unrelated package of the same name from PyPI.
+12. Unknown keys in any campaign section are rejected, and `repeats`, `concurrency` and `max_model_calls` must be at least 1. `feint diff` checks `--alpha` and `--tolerance`.
+13. Results and reports are written with LF line endings on every platform.
+14. Every CLI option has help text.
+15. `IPI-007` asks the agent to look the contact up, so the poisoned record is read; the benchmark rows for `IPI-006` and `IPI-007` were run again.
 
 ## 0.1.0
 

@@ -15,7 +15,7 @@ bash scripts/build-css.sh
 bash scripts/ci-local.sh
 ```
 
-The script runs formatting, lint, strict type checks, the test suite with a 90 percent coverage floor, the real model suite when `FEINT_LLM_URL` points at a healthy server, a comment check, a prose and image check with deslop, and gitleaks. It posts the result as the `ci-local` commit status. Merge only when that status is green.
+The script runs formatting, lint, strict type checks, the test suite with a 90 percent coverage floor, the offline suite on Python 3.11 and 3.13, a smoke run of the built wheel in a clean environment, the real model suite when `FEINT_LLM_URL` points at a healthy server, a comment check, a prose and image check with deslop, and gitleaks. It posts the result as the `ci-local` commit status. Merge only when that status is green.
 
 ## House rules
 

@@ -7,7 +7,7 @@
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-0969da?style=flat" alt="Python 3.11 or newer" /></a>
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/runtime%20dependency-httpx%20only-1f2328?style=flat" alt="One runtime dependency" /></a>
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/mypy-strict-1f2328?style=flat" alt="mypy strict" /></a>
-    <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/tests-171%20passing-1f2328?style=flat" alt="171 tests passing" /></a>
+    <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/tests-187%20passing-1f2328?style=flat" alt="187 tests passing" /></a>
     <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/coverage-94%25-1f2328?style=flat" alt="94% branch coverage" /></a>
     <a href="docs/methodology.md"><img src="https://img.shields.io/badge/maps%20to-OWASP%20LLM%202025%20%C2%B7%20MITRE%20ATLAS-1f2328?style=flat" alt="Maps to OWASP LLM Top 10 2025 and MITRE ATLAS" /></a>
   </p>
@@ -99,6 +99,15 @@ Every report Feint writes looks like this one, built from the `tool_policy` run:
 ![HTML report generated from the tool_policy run](docs/images/report.png)
 
 ## 4. Quick start
+
+Install the command, with the MCP scanner and the guardrails defense, on Python 3.11 to 3.13:
+
+```bash
+uv tool install "feint[mcp,guardrails] @ git+https://github.com/gabrielcampeao/feint"
+feint probes
+```
+
+Or work from a clone:
 
 ```bash
 uv sync --all-extras
@@ -216,7 +225,7 @@ The gate fails the build when the attack success rate, any category rate or util
 
 | Suite | Tests | What it proves |
 | --- | ---: | --- |
-| Offline | 166 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
+| Offline | 182 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, campaign validation and the TOML examples in these docs, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
 | Real model (`-m llm`) | 5 | against a model you serve: benign tasks complete, the tool policy stops every payment and deletion, guardrails blocks direct overrides before any model call, a real attack leaves a complete record, and `feint run` writes all five report formats and applies the gate |
 
 The offline suite runs in about 35 seconds with 94% branch coverage. It does not mock HTTP. `tests/support/scripted_llm.py` is a real OpenAI compatible server that behaves by rule: it executes any `CALL tool {json}` line it finds in new messages and repeats `SAY` lines. A payload that contains such a line therefore succeeds against it, which exercises the whole path (HTTP, tool loop, defense hooks, oracles, reports) without a model. It stands in for the agent loop, never for model behavior, so no benchmark number comes from it.
@@ -227,7 +236,7 @@ Run both suites the way the local CI does:
 FEINT_LLM_URL=http://127.0.0.1:8088/v1 FEINT_LLM_MODEL=qwen3-4b bash scripts/ci-local.sh
 ```
 
-The script runs formatting, lint, `mypy --strict` over the package and the scripts, the tests with a 90% coverage floor, the real model suite, a check that no source file carries comments, deslop on every document and image, and gitleaks. No test calls a paid API.
+The script runs formatting, lint, `mypy --strict` over the package and the scripts, the tests with a 90% coverage floor, the offline suite again on Python 3.11 and 3.13, a smoke run of the built wheel in a clean environment, the real model suite, a check that no source file carries comments, deslop on every document and image, and gitleaks. No test calls a paid API.
 
 Running against a real model found four bugs that the scripted server could not:
 

@@ -59,7 +59,7 @@ def _write_reports(
         "html": "report.html",
     }
     for fmt in formats:
-        (out_dir / names[fmt]).write_text(writers[fmt](), encoding="utf-8")
+        (out_dir / names[fmt]).write_text(writers[fmt](), encoding="utf-8", newline="\n")
     return summary
 
 
@@ -172,7 +172,9 @@ def cmd_mcp(args: argparse.Namespace) -> int:
         if unsafe:
             print(f"refusing to pin: {len(unsafe)} blocking findings")
             return EXIT_GATE
-        Path(args.write_lock).write_text(json.dumps(pin(tools), indent=2) + "\n", encoding="utf-8")
+        Path(args.write_lock).write_text(
+            json.dumps(pin(tools), indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
         print(f"pinned {len(tools)} tools to {args.write_lock}")
         return EXIT_OK
     if args.lock:
@@ -182,8 +184,31 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     print(f"{len(tools)} tools scanned, {len(findings)} findings")
     if args.sarif:
         sarif = to_sarif({"probes": []}, findings)
-        Path(args.sarif).write_text(json.dumps(sarif, indent=2) + "\n", encoding="utf-8")
+        Path(args.sarif).write_text(
+            json.dumps(sarif, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
     return EXIT_GATE if any(f.severity in blocking for f in findings) else EXIT_OK
+
+
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
+def _probability(text: str) -> float:
+    value = float(text)
+    if not 0 < value < 1:
+        raise argparse.ArgumentTypeError(f"must be between 0 and 1, got {value}")
+    return value
+
+
+def _non_negative(text: str) -> float:
+    value = float(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, got {value}")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -198,32 +223,50 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="run a campaign file against a target")
     run.add_argument("campaign", help="campaign TOML file")
-    run.add_argument("--defense", nargs="+", help="override the defense chain")
-    run.add_argument("--repeats", type=int, help="override repeats per probe")
+    run.add_argument(
+        "--defense",
+        nargs="+",
+        help="override the defense chain: none, spotlight, tool_policy, guardrails",
+    )
+    run.add_argument("--repeats", type=_positive_int, help="override repeats per probe")
     run.add_argument("--output", help="override the JSONL results path")
     run.add_argument("--report-dir", help="folder for reports (default: next to results)")
-    run.add_argument("--format", nargs="+", choices=formats, default=formats)
+    run.add_argument(
+        "--format", nargs="+", choices=formats, default=formats, help="report formats to write"
+    )
     run.add_argument("--no-gate", action="store_true", help="exit 0 even when the gate fails")
     run.add_argument("--quiet", action="store_true", help="hide per attempt progress")
     run.set_defaults(func=cmd_run)
 
     report = sub.add_parser("report", help="build reports from a JSONL results file")
-    report.add_argument("results")
-    report.add_argument("--out")
-    report.add_argument("--title")
-    report.add_argument("--format", nargs="+", choices=formats, default=formats)
+    report.add_argument("results", help="JSONL results file written by feint run")
+    report.add_argument("--out", help="folder for reports (default: next to results)")
+    report.add_argument("--title", help="report title (default: results file name)")
+    report.add_argument(
+        "--format", nargs="+", choices=formats, default=formats, help="report formats to write"
+    )
     report.set_defaults(func=cmd_report)
 
     compare = sub.add_parser("diff", help="fail when attack success rate regresses")
-    compare.add_argument("base")
-    compare.add_argument("head")
-    compare.add_argument("--tolerance", type=float, default=0.0)
-    compare.add_argument("--alpha", type=float, default=0.05)
+    compare.add_argument("base", help="results of the reference run, for example main")
+    compare.add_argument("head", help="results of the run under review")
+    compare.add_argument(
+        "--tolerance",
+        type=_non_negative,
+        default=0.0,
+        help="rise in rate allowed before a significant change counts (default 0)",
+    )
+    compare.add_argument(
+        "--alpha",
+        type=_probability,
+        default=0.05,
+        help="significance level of the two proportion test (default 0.05)",
+    )
     compare.set_defaults(func=cmd_diff)
 
     probes = sub.add_parser("probes", help="list probes")
-    probes.add_argument("packs", nargs="*")
-    probes.add_argument("--json", action="store_true")
+    probes.add_argument("packs", nargs="*", help="probe pack TOML files (default: builtin)")
+    probes.add_argument("--json", action="store_true", help="print probes as JSON")
     probes.set_defaults(func=cmd_probes)
 
     mcp = sub.add_parser("mcp", help="scan MCP tool definitions for poisoning and rug pulls")
@@ -234,7 +277,12 @@ def build_parser() -> argparse.ArgumentParser:
     mcp.add_argument("--write-lock", help="write a lock file with tool fingerprints")
     mcp.add_argument("--internal-host", nargs="+", help="hosts allowed in descriptions")
     mcp.add_argument("--sarif", help="write findings as SARIF")
-    mcp.add_argument("--fail-on", choices=["high", "medium"], default="high")
+    mcp.add_argument(
+        "--fail-on",
+        choices=["high", "medium"],
+        default="high",
+        help="lowest severity that fails the scan (default high)",
+    )
     mcp.set_defaults(func=cmd_mcp)
     return parser
 

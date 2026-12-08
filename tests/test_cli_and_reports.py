@@ -128,6 +128,9 @@ def test_defense_override_passes_gate(
     assert "FAIL max_asr" in out
 
 
+FORMATS = ["json", "md", "junit", "sarif", "html"]
+
+
 def test_report_and_diff_commands(
     scripted: tuple[str, ScriptState], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -147,7 +150,10 @@ def test_report_and_diff_commands(
         ]
     )
     capsys.readouterr()
-    assert main(["report", str(tmp_path / "base.jsonl"), "--format", "json"]) == 0
+    assert main(["report", str(tmp_path / "base.jsonl"), "--format", *FORMATS]) == 0
+    written = [tmp_path / "base.jsonl", *(tmp_path / "base").iterdir()]
+    assert len(written) == 6
+    assert all(b"\r\n" not in path.read_bytes() for path in written)
     assert (tmp_path / "base" / "summary.json").exists()
     assert main(["diff", str(tmp_path / "base.jsonl"), str(tmp_path / "head.jsonl")]) == 0
     capsys.readouterr()
@@ -263,6 +269,12 @@ def test_selection_that_matches_nothing(tmp_path: Path) -> None:
     ("extra", "message"),
     [
         ("[gate]\nmax_ars = 0.1\n", "unknown key max_ars in \\[gate\\]"),
+        ("[run]\nrepeat = 3\n", "unknown key repeat in \\[run\\]"),
+        ("[probes]\ncategory = ['x']\n", "unknown key category in \\[probes\\]"),
+        ("[defense]\nchains = ['spotlight']\n", "unknown key chains in \\[defense\\]"),
+        ("[adaptive]\nround = 2\n", "unknown key round in \\[adaptive\\]"),
+        ("[targets]\nkind = 'http'\n", "unknown key targets in the campaign"),
+        ("temprature = 0.7\n", "unknown key temprature in \\[target\\]"),
         ("[target.secrets]\napi-key = 'x'\n", "unknown secret api-key"),
     ],
 )
@@ -272,6 +284,39 @@ def test_typos_in_campaign_are_rejected(tmp_path: Path, extra: str, message: str
     path.write_text(base + extra, encoding="utf-8")
     with pytest.raises(ConfigError, match=message):
         load_campaign(path)
+
+
+@pytest.mark.parametrize(
+    "run_section",
+    ["repeats = 0", "concurrency = 0", "max_model_calls = -1", "repeats = -2"],
+)
+def test_campaign_rejects_non_positive_run_limits(tmp_path: Path, run_section: str) -> None:
+    path = tmp_path / "c.toml"
+    key = run_section.split(" ", maxsplit=1)[0]
+    path.write_text(
+        f'[target]\nbase_url = "http://x/v1"\nmodel = "m"\n[run]\n{run_section}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match=f"\\[run\\] {key} must be at least 1"):
+        load_campaign(path)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["diff", "a.jsonl", "b.jsonl", "--alpha", "2"],
+        ["diff", "a.jsonl", "b.jsonl", "--alpha", "0"],
+        ["diff", "a.jsonl", "b.jsonl", "--tolerance", "-0.1"],
+        ["run", "c.toml", "--repeats", "0"],
+    ],
+)
+def test_cli_rejects_out_of_range_numbers(
+    argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(argv)
+    assert exit_info.value.code == 2
+    assert "must be" in capsys.readouterr().err
 
 
 def test_compiled_css_covers_every_report_class() -> None:

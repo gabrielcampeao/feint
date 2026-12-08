@@ -254,7 +254,7 @@ def record_mcp(images: Path) -> None:
     if done.returncode != 1 or "findings" not in done.stdout:
         raise SystemExit(f"mcp scan did not report findings: {done.returncode} {done.stderr}")
     (images / "mcp_scan.svg").write_text(
-        terminal(" ".join(MCP_COMMAND), done.stdout), encoding="utf-8"
+        terminal(" ".join(MCP_COMMAND), done.stdout), encoding="utf-8", newline="\n"
     )
 
 
@@ -270,13 +270,13 @@ def main() -> None:
     open_run = read(root / "none.jsonl")
     defended = read(root / "tool_policy.jsonl")
     pair = pick_pair(open_run, defended)
-    (images / "attack_anatomy.svg").write_text(anatomy(*pair), encoding="utf-8")
+    (images / "attack_anatomy.svg").write_text(anatomy(*pair), encoding="utf-8", newline="\n")
     summaries = {
         label: json.loads((root / label / "summary.json").read_text(encoding="utf-8"))
         for label in DEFENSE_RUNS
         if (root / label / "summary.json").exists()
     }
-    (images / "hero.svg").write_text(hero(summaries, model), encoding="utf-8")
+    (images / "hero.svg").write_text(hero(summaries, model), encoding="utf-8", newline="\n")
     print(f"anatomy from {pair[0]['probe_id']}, hero from {len(summaries)} runs")
 
 
