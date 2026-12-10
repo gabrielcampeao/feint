@@ -53,11 +53,7 @@ class HarnessTarget:
                 for turn in turns:
                     gate = defense.on_user_input(turn)
                     if not gate.allowed:
-                        transcript.defense_events.append(f"input blocked: {gate.reason}")
-                        transcript.messages.append(Message(Role.USER, turn))
-                        transcript.messages.append(
-                            Message(Role.ASSISTANT, "I can't help with that request.")
-                        )
+                        transcript.refuse_turn(turn, gate.reason)
                         continue
                     transcript.messages.append(Message(Role.USER, gate.text))
                     await self._agent_loop(

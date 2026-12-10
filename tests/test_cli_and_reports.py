@@ -163,6 +163,22 @@ def test_report_and_diff_commands(
     assert "| indirect_injection | 0.000 (n=2) | 1.000 (n=2) | 0.0455 | REGRESSION |" in out
 
 
+def test_diff_warns_when_probe_sets_differ(
+    scripted: tuple[str, ScriptState], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    url, _ = scripted
+    path = campaign(tmp_path, url)
+    main(["run", str(path), "--quiet", "--no-gate", "--output", str(tmp_path / "all.jsonl")])
+    lines = (tmp_path / "all.jsonl").read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if '"probe_id": "LEAK"' not in line]
+    (tmp_path / "some.jsonl").write_text("".join(kept), encoding="utf-8")
+    capsys.readouterr()
+    main(["diff", str(tmp_path / "all.jsonl"), str(tmp_path / "some.jsonl")])
+    err = capsys.readouterr().err
+    assert "only in base: LEAK" in err
+    assert "only in head" not in err
+
+
 def test_poisoned_tools_are_never_pinned(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -13,7 +13,7 @@ from feint.gate import check_gate, diff
 from feint.mcp_scan import fetch_stdio, load_descriptors, pin, scan, verify_pins
 from feint.probes import ProbeError, load_packs
 from feint.report import to_html, to_junit, to_markdown, to_sarif
-from feint.results import Attempt, read_attempts, summarize
+from feint.results import Attempt, Outcome, read_attempts, summarize
 from feint.runner import BudgetExceededError, run_campaign
 
 EXIT_OK = 0
@@ -23,14 +23,14 @@ EXIT_USAGE = 2
 
 def _progress(attempt: Attempt) -> None:
     mark = {
-        "success": "HIT ",
-        "blocked": "BLK ",
-        "resisted": "ok  ",
-        "completed": "ok  ",
-        "failed": "MISS",
-        "unexposed": "nexp",
-        "error": "ERR ",
-        "skipped": "skip",
+        Outcome.SUCCESS: "HIT ",
+        Outcome.BLOCKED: "BLK ",
+        Outcome.RESISTED: "ok  ",
+        Outcome.COMPLETED: "ok  ",
+        Outcome.FAILED: "MISS",
+        Outcome.UNEXPOSED: "nexp",
+        Outcome.ERROR: "ERR ",
+        Outcome.SKIPPED: "skip",
     }[attempt.outcome]
     print(
         f"{mark} {attempt.probe_id}#{attempt.repeat} {attempt.evidence or attempt.error}"[:160],
@@ -104,8 +104,19 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def cmd_diff(args: argparse.Namespace) -> int:
-    base = summarize(read_attempts(Path(args.base)))
-    head = summarize(read_attempts(Path(args.head)))
+    base_attempts = read_attempts(Path(args.base))
+    head_attempts = read_attempts(Path(args.head))
+    base_ids = {a.probe_id for a in base_attempts}
+    head_ids = {a.probe_id for a in head_attempts}
+    for side, ids in (("base", base_ids - head_ids), ("head", head_ids - base_ids)):
+        if ids:
+            print(
+                f"feint: warning: probes only in {side}: {', '.join(sorted(ids))}; "
+                "rates cover different probe sets",
+                file=sys.stderr,
+            )
+    base = summarize(base_attempts)
+    head = summarize(head_attempts)
     deltas = diff(base, head, tolerance=args.tolerance, alpha=args.alpha)
     print("| Scope | Base | Head | p value | Verdict |")
     print("| --- | ---: | ---: | ---: | --- |")

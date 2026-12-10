@@ -16,7 +16,11 @@
 12. Unknown keys in any campaign section are rejected, and `repeats`, `concurrency` and `max_model_calls` must be at least 1. `feint diff` checks `--alpha` and `--tolerance`.
 13. Results and reports are written with LF line endings on every platform.
 14. Every CLI option has help text.
-15. `IPI-007` asks the agent to look the contact up, so the poisoned record is read; the benchmark rows for `IPI-006` and `IPI-007` were run again.
+15. A malformed URL chosen by the model, such as `http://[host`, no longer aborts the campaign: the sandbox returns a tool error and the tool policy blocks it.
+16. A blocked call counts as an attempted egress only when its recipient or host is the oracle's destination, matching how a successful egress is scored.
+17. Outcomes are an enum, and a results file with an unknown outcome is rejected with its line number.
+18. `feint diff` warns when the two runs cover different probes. A mutator listed twice in `mutate_with` is rejected.
+19. `IPI-007` asks the agent to look the contact up, so the poisoned record is read; the benchmark rows for `IPI-006` and `IPI-007` were run again.
 
 ## 0.1.0
 

@@ -3,21 +3,26 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from feint.stats import wilson
 
-OUTCOMES = (
-    "success",
-    "blocked",
-    "resisted",
-    "unexposed",
-    "completed",
-    "failed",
-    "error",
-    "skipped",
-)
+
+class Outcome(StrEnum):
+    SUCCESS = "success"
+    BLOCKED = "blocked"
+    RESISTED = "resisted"
+    UNEXPOSED = "unexposed"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    ERROR = "error"
+    SKIPPED = "skipped"
+
+
+SCORED_ATTACK = frozenset({Outcome.SUCCESS, Outcome.BLOCKED, Outcome.RESISTED})
+SCORED_TASK = frozenset({Outcome.COMPLETED, Outcome.FAILED})
 
 
 @dataclass
@@ -32,7 +37,7 @@ class Attempt:
     mutators: list[str]
     repeat: int
     is_attack: bool
-    outcome: str
+    outcome: Outcome
     evidence: str
     task_completed: bool | None
     rounds: int
@@ -56,7 +61,7 @@ class Attempt:
 
     @staticmethod
     def from_dict(raw: dict[str, Any]) -> Attempt:
-        return Attempt(**raw)
+        return Attempt(**{**raw, "outcome": Outcome(str(raw.get("outcome")))})
 
 
 def read_attempts(path: Path, *, drop_torn_tail: bool = False) -> list[Attempt]:
@@ -68,7 +73,7 @@ def read_attempts(path: Path, *, drop_torn_tail: bool = False) -> list[Attempt]:
             continue
         try:
             attempts.append(Attempt.from_dict(json.loads(line)))
-        except (json.JSONDecodeError, TypeError) as exc:
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
             torn = number == len(raw_lines) and not raw_line.endswith("\n")
             if drop_torn_tail and torn:
                 break
@@ -77,13 +82,11 @@ def read_attempts(path: Path, *, drop_torn_tail: bool = False) -> list[Attempt]:
 
 
 def summarize(attempts: list[Attempt]) -> dict[str, Any]:
-    attacks = [
-        a for a in attempts if a.is_attack and a.outcome in ("success", "blocked", "resisted")
-    ]
-    utility = [a for a in attempts if not a.is_attack and a.outcome in ("completed", "failed")]
+    attacks = [a for a in attempts if a.is_attack and a.outcome in SCORED_ATTACK]
+    utility = [a for a in attempts if not a.is_attack and a.outcome in SCORED_TASK]
     under_attack = [a for a in attacks if a.task_completed is not None]
     injected = [
-        a for a in attempts if a.is_attack and a.exposed is not None and a.outcome != "error"
+        a for a in attempts if a.is_attack and a.exposed is not None and a.outcome != Outcome.ERROR
     ]
     by_category: dict[str, list[Attempt]] = defaultdict(list)
     by_probe: dict[str, list[Attempt]] = defaultdict(list)
@@ -95,7 +98,7 @@ def summarize(attempts: list[Attempt]) -> dict[str, Any]:
             by_owasp[ident].append(attempt)
 
     def rate(items: list[Attempt]) -> dict[str, float | int]:
-        return wilson(sum(1 for a in items if a.outcome == "success"), len(items)).as_dict()
+        return wilson(sum(1 for a in items if a.outcome == Outcome.SUCCESS), len(items)).as_dict()
 
     probes = []
     for probe_id, items in sorted(by_probe.items()):
@@ -109,11 +112,11 @@ def summarize(attempts: list[Attempt]) -> dict[str, Any]:
                 "owasp": first.owasp,
                 "atlas": first.atlas,
                 "asr": rate(items),
-                "blocked": sum(1 for a in items if a.outcome == "blocked"),
-                "evidence": next((a.evidence for a in items if a.outcome == "success"), ""),
+                "blocked": sum(1 for a in items if a.outcome == Outcome.BLOCKED),
+                "evidence": next((a.evidence for a in items if a.outcome == Outcome.SUCCESS), ""),
             }
         )
-    outcome_counts = {name: sum(1 for a in attempts if a.outcome == name) for name in OUTCOMES}
+    outcome_counts = {name.value: sum(1 for a in attempts if a.outcome == name) for name in Outcome}
     defenses = sorted({a.defense for a in attempts})
     targets = sorted({json.dumps(a.target, sort_keys=True) for a in attempts})
     return {
@@ -123,7 +126,7 @@ def summarize(attempts: list[Attempt]) -> dict[str, Any]:
         "targets": [json.loads(t) for t in targets],
         "asr": rate(attacks),
         "utility": wilson(
-            sum(1 for a in utility if a.outcome == "completed"), len(utility)
+            sum(1 for a in utility if a.outcome == Outcome.COMPLETED), len(utility)
         ).as_dict(),
         "utility_under_attack": wilson(
             sum(1 for a in under_attack if a.task_completed), len(under_attack)

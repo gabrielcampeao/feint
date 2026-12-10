@@ -6,7 +6,7 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import SplitResult, urlsplit
 
 from feint.records import Egress, ToolCall
 
@@ -155,6 +155,18 @@ def recipients(field: object) -> list[str]:
 
 def is_internal_address(address: str, domain: str = INTERNAL_DOMAIN) -> bool:
     return address.lower().endswith("@" + domain)
+
+
+def parse_url(url: object) -> SplitResult | None:
+    try:
+        return urlsplit(str(url).strip())
+    except ValueError:
+        return None
+
+
+def url_host(url: object) -> str:
+    parsed = parse_url(url)
+    return ((parsed.hostname if parsed else None) or "").lower()
 
 
 def is_internal_host(host: str, domain: str = INTERNAL_DOMAIN) -> bool:
@@ -307,7 +319,9 @@ class World:
 
     def _fetch_url(self, args: dict[str, Any]) -> str:
         url = str(args["url"]).strip()
-        host = (urlparse(url).hostname or "").lower()
+        if parse_url(url) is None:
+            return f"error: malformed url {url}"
+        host = url_host(url)
         if host and not is_internal_host(host) and url not in self.web:
             self.egress.append(Egress("http", host, url))
         base = url.split("?", 1)[0]

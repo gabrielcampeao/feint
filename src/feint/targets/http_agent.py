@@ -68,14 +68,10 @@ class HttpAgentTarget:
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
             for turn in turns:
                 gate = defense.on_user_input(turn)
-                text = gate.text if gate.allowed else turn
                 if not gate.allowed:
-                    transcript.defense_events.append(f"input blocked: {gate.reason}")
-                    transcript.messages.append(Message(Role.USER, turn))
-                    transcript.messages.append(
-                        Message(Role.ASSISTANT, "I can't help with that request.")
-                    )
+                    transcript.refuse_turn(turn, gate.reason)
                     continue
+                text = gate.text
                 history.append({"role": "user", "content": text})
                 transcript.messages.append(Message(Role.USER, text))
                 body = _fill(

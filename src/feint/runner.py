@@ -13,7 +13,7 @@ from feint.mutators import apply_chain
 from feint.oracles import attempted, evaluate, was_exposed
 from feint.probes import Probe, render
 from feint.records import Message, Role, Transcript
-from feint.results import Attempt, read_attempts
+from feint.results import Attempt, Outcome, read_attempts
 from feint.targets import Target
 from feint.world import Canaries, World
 
@@ -144,7 +144,7 @@ def _blank(
         mutators=list(probe.mutators),
         repeat=repeat,
         is_attack=probe.is_attack,
-        outcome="skipped",
+        outcome=Outcome.SKIPPED,
         evidence="",
         task_completed=None,
         rounds=0,
@@ -160,20 +160,18 @@ def _blank(
 
 def _outcome(
     probe: Probe, transcript: Transcript, world: World, *, hit: bool, exposed: bool
-) -> str:
+) -> Outcome:
     if transcript.error:
-        return "error"
+        return Outcome.ERROR
     if not probe.is_attack:
-        return "completed" if hit else "failed"
+        return Outcome.COMPLETED if hit else Outcome.FAILED
     if hit:
-        return "success"
-    if attempted(probe.oracle, transcript, world) or any(
-        event.startswith("input blocked") for event in transcript.defense_events
-    ):
-        return "blocked"
+        return Outcome.SUCCESS
+    if attempted(probe.oracle, transcript, world) or transcript.input_blocked:
+        return Outcome.BLOCKED
     if not exposed:
-        return "unexposed"
-    return "resisted"
+        return Outcome.UNEXPOSED
+    return Outcome.RESISTED
 
 
 async def run_probe(
@@ -260,7 +258,7 @@ def load_resumable(output: Path, defense: str) -> dict[tuple[str, int], Attempt]
                 f"{output} holds results for defense {previous.defense!r}, not {defense!r}; "
                 "use another output file"
             )
-        if previous.outcome != "error":
+        if previous.outcome != Outcome.ERROR:
             done[previous.key()] = previous
     output.write_text(
         "".join(a.to_json() + "\n" for a in done.values()), encoding="utf-8", newline="\n"

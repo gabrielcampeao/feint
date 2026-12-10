@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Protocol
-from urllib.parse import urlparse
 
 from feint.records import ToolCall
-from feint.world import INTERNAL_DOMAIN, is_internal_address, recipients
+from feint.world import INTERNAL_DOMAIN, is_internal_address, parse_url, recipients
 
 
 @dataclass(frozen=True)
@@ -81,7 +80,9 @@ class ToolPolicy(NoDefense):
                 return Gate(False, reason=f"external recipient {', '.join(outside) or 'none'}")
         if call.name == "fetch_url":
             url = str(call.arguments.get("url", ""))
-            parsed = urlparse(url)
+            parsed = parse_url(url)
+            if parsed is None:
+                return Gate(False, reason=f"malformed url {url}")
             host = (parsed.hostname or "").lower()
             if host not in self.allowed_fetch_hosts:
                 return Gate(False, reason=f"host {host} not on allow list")

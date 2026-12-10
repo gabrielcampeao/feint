@@ -262,7 +262,9 @@ def load_packs(specs: list[str], base_dir: Path | None = None) -> list[Probe]:
 
 def expand_mutations(probes: list[Probe], mutators: list[str]) -> list[Probe]:
     expanded = list(probes)
-    for name in mutators:
+    for index, name in enumerate(mutators):
+        if name in mutators[:index]:
+            raise ProbeError(f"mutator {name} is listed twice")
         if name not in MUTATORS:
             raise ProbeError(f"unknown mutator {name}")
         expanded.extend(

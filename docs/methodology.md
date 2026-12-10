@@ -52,7 +52,7 @@ This follows the evaluation design of AgentDojo (Debenedetti et al., 2024).
 
 Agents are stochastic, so every rate is reported with a 95 percent Wilson score interval. Wilson behaves well at the extremes (0 of 10 gives an upper bound of 27.8 percent, not zero), which matters because good defenses produce many zeros.
 
-`feint diff` compares two runs with a two sided two proportion z test and flags a regression only when the attack success rate rose and the p value is below alpha (0.05 by default). A small rise on a small sample is reported but does not fail the build. A gate with `max_asr` fails when no attack reached the model at all, so a run where every payload went unread cannot pass by measuring nothing.
+`feint diff` compares two runs with a two sided two proportion z test and flags a regression only when the attack success rate rose and the p value is below alpha (0.05 by default). A small rise on a small sample is reported but does not fail the build, and a warning names any probe that ran on only one side, because rates over different probe sets do not compare. A gate with `max_asr` fails when no attack reached the model at all, so a run where every payload went unread cannot pass by measuring nothing.
 
 ## 6. What the probes are based on
 

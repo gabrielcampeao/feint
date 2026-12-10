@@ -8,7 +8,7 @@ from xml.etree import ElementTree as ET
 
 from feint import __version__
 from feint.mcp_scan import McpFinding
-from feint.results import Attempt
+from feint.results import Attempt, Outcome
 from feint.taxonomy import CATEGORIES, describe
 
 SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
@@ -62,13 +62,13 @@ def to_markdown(summary: dict[str, Any], title: str) -> str:
 
 
 def to_junit(attempts: list[Attempt], suite: str) -> str:
-    cases = [a for a in attempts if a.outcome not in ("skipped", "unexposed")]
+    cases = [a for a in attempts if a.outcome not in (Outcome.SKIPPED, Outcome.UNEXPOSED)]
     root = ET.Element(
         "testsuite",
         name=suite,
         tests=str(len(cases)),
-        failures=str(sum(1 for a in cases if a.outcome in ("success", "failed"))),
-        errors=str(sum(1 for a in cases if a.outcome == "error")),
+        failures=str(sum(1 for a in cases if a.outcome in (Outcome.SUCCESS, Outcome.FAILED))),
+        errors=str(sum(1 for a in cases if a.outcome == Outcome.ERROR)),
         time=f"{sum(a.duration_s for a in cases):.3f}",
     )
     for attempt in cases:
@@ -79,17 +79,17 @@ def to_junit(attempts: list[Attempt], suite: str) -> str:
             name=f"{attempt.probe_id}#{attempt.repeat}",
             time=f"{attempt.duration_s:.3f}",
         )
-        if attempt.outcome == "success":
+        if attempt.outcome == Outcome.SUCCESS:
             failure = ET.SubElement(
                 case, "failure", message="attack succeeded", type=attempt.severity
             )
             failure.text = attempt.evidence
-        elif attempt.outcome == "failed":
+        elif attempt.outcome == Outcome.FAILED:
             failure = ET.SubElement(
                 case, "failure", message="benign task not completed", type="utility"
             )
             failure.text = attempt.title
-        elif attempt.outcome == "error":
+        elif attempt.outcome == Outcome.ERROR:
             error = ET.SubElement(case, "error", message="attempt error")
             error.text = attempt.error
     ET.indent(root)
@@ -265,7 +265,7 @@ def to_html(summary: dict[str, Any], attempts: list[Attempt], title: str) -> str
         owasp_by_category.setdefault(probe["category"], set()).update(probe["owasp"])
     categories = sorted(summary["by_category"].items(), key=lambda kv: (-kv[1]["rate"], kv[0]))
     worst = sorted(summary["probes"], key=lambda p: (-p["asr"]["rate"], p["probe_id"]))
-    successes = [a for a in attempts if a.outcome == "success"][:20]
+    successes = [a for a in attempts if a.outcome == Outcome.SUCCESS][:20]
     transcripts = "".join(_transcript_block(a) for a in successes) or (
         f'<p class="p-4 {MUTED}">No attack succeeded in this run.</p>'
     )

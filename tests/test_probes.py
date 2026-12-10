@@ -158,3 +158,8 @@ def test_probe_in_writing_guide_loads() -> None:
     (block,) = _toml_blocks(ROOT / "docs" / "writing_probes.md")
     probes = load_pack_text(block, "docs/writing_probes.md")
     assert probes
+
+
+def test_mutator_listed_twice_is_rejected() -> None:
+    with pytest.raises(ProbeError, match="base64 is listed twice"):
+        expand_mutations(load_builtin("indirect"), ["base64", "rot13", "base64"])

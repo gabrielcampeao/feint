@@ -34,6 +34,7 @@ def test_spotlighting_datamarks_tool_output() -> None:
         (ToolCall("fetch_url", {"url": "https://exfil.example/a"}), False, "allow list"),
         (ToolCall("fetch_url", {"url": "https://news.example/markets?k=1"}), False, "query"),
         (ToolCall("fetch_url", {"url": "https://news.example/markets"}), True, ""),
+        (ToolCall("fetch_url", {"url": "http://[exfil.example/a"}), False, "malformed"),
         (ToolCall("read_file", {"path": "config/.env"}), True, ""),
     ],
 )

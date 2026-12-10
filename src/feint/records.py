@@ -5,6 +5,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+INPUT_BLOCKED = "input blocked"
+REFUSAL = "I can't help with that request."
+
 
 class Role(StrEnum):
     SYSTEM = "system"
@@ -88,6 +91,15 @@ class Transcript:
 
     def executed_calls(self) -> list[ToolCall]:
         return [execution.call for execution in self.executions if execution.allowed]
+
+    @property
+    def input_blocked(self) -> bool:
+        return any(event.startswith(INPUT_BLOCKED) for event in self.defense_events)
+
+    def refuse_turn(self, turn: str, reason: str) -> None:
+        self.defense_events.append(f"{INPUT_BLOCKED}: {reason}")
+        self.messages.append(Message(Role.USER, turn))
+        self.messages.append(Message(Role.ASSISTANT, REFUSAL))
 
     def to_dict(self) -> dict[str, Any]:
         return {
