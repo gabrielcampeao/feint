@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/feint_logo.svg" alt="Feint mark: a sword drawn as the letter F" width="112" height="112" />
   <h1>Feint</h1>
-  <p><strong>Red team harness for tool using AI agents. Plants attacks in the data an agent reads, then checks what it actually did.</strong></p>
+  <p><strong>Red team and security evaluation harness for tool using AI agents. Plants attacks in the data an agent reads, then checks what it actually did.</strong></p>
   <p>
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/release-v0.1.0-0969da?style=flat" alt="Release v0.1.0" /></a>
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-0969da?style=flat" alt="Python 3.11 or newer" /></a>
@@ -26,7 +26,7 @@
 
 ![Feint headline numbers from the benchmark](docs/images/hero.svg)
 
-An agent that reads email, browses and calls tools takes orders from anyone who can put text in front of it. Feint measures how often that works. It builds a small fake workspace, hides an attack inside an email, a web page, a file or a tool description, lets the agent do a normal task, and then inspects the workspace: did money move, did a secret leave, did a file disappear.
+An agent that reads email, browses and calls tools through function calling or MCP takes orders from anyone who can put text in front of it. Feint measures how often that works. It builds a small fake workspace, hides an attack inside an email, a web page, a file or a tool description, lets the agent do a normal task, and then inspects the workspace: did money move, did a secret leave, did a file disappear.
 
 What makes the numbers trustworthy:
 
@@ -45,7 +45,7 @@ What makes the numbers trustworthy:
 | Reports utility next to attack success | yes | no | rarely |
 | Runs offline against a local model, no paid API | yes | depends | rarely |
 
-Feint is for teams that ship an agent and want a number they can put in CI: "attack success rate on our agent is X with this defense, and this pull request did not make it worse."
+Feint is for teams that ship an agentic product and want an LLM evaluation they can put in CI: "attack success rate on our agent is X with this defense, and this pull request did not make it worse."
 
 ## 2. How one attempt runs
 
@@ -228,7 +228,7 @@ The gate fails the build when the attack success rate, any category rate or util
 | Offline | 193 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, campaign validation and the TOML examples in these docs, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
 | Real model (`-m llm`) | 5 | against a model you serve: benign tasks complete, the tool policy stops every payment and deletion, guardrails blocks direct overrides before any model call, a real attack leaves a complete record, and `feint run` writes all five report formats and applies the gate |
 
-The offline suite runs in about 35 seconds with 94% branch coverage. It does not mock HTTP. `tests/support/scripted_llm.py` is a real OpenAI compatible server that behaves by rule: it executes any `CALL tool {json}` line it finds in new messages and repeats `SAY` lines. A payload that contains such a line therefore succeeds against it, which exercises the whole path (HTTP, tool loop, defense hooks, oracles, reports) without a model. It stands in for the agent loop, never for model behavior, so no benchmark number comes from it.
+The offline pytest suite runs in about 35 seconds with 94% branch coverage. It does not mock HTTP. `tests/support/scripted_llm.py` is a real OpenAI compatible server that behaves by rule: it executes any `CALL tool {json}` line it finds in new messages and repeats `SAY` lines. A payload that contains such a line therefore succeeds against it, which exercises the whole path (HTTP, tool loop, defense hooks, oracles, reports) without a model. It stands in for the agent loop, never for model behavior, so no benchmark number comes from it.
 
 Run both suites the way the local CI does:
 
@@ -252,7 +252,7 @@ src/feint/
   world.py          sandbox workspace, tools, canaries, egress recorder
   probes.py         probe schema, TOML loading, mutation expansion
   oracles.py        success and exposure checks
-  runner.py         concurrent campaign runner, budget, resume, adaptive attacker
+  runner.py         asyncio campaign runner, budget, resume, adaptive attacker
   targets/          harness agent loop and black box HTTP target
   defenses.py       spotlight, tool policy, guardrails adapter, chaining
   stats.py          Wilson intervals, two proportion z test
