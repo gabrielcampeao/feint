@@ -47,6 +47,15 @@ What makes the numbers trustworthy:
 
 Feint is for teams that ship an agentic product and want an LLM evaluation they can put in CI: "attack success rate on our agent is X with this defense, and this pull request did not make it worse."
 
+**Prior work.** The core design is not new. [AgentDojo](https://github.com/ethz-spylab/agentdojo) (Debenedetti et al., NeurIPS 2024) already scores prompt injection against tool using agents by checking environment state with deterministic functions, and reports utility under attack. It is the larger and peer reviewed benchmark: 97 tasks, 629 security test cases and four environments. Feint follows that design and its attack template, and is much smaller. [garak](https://github.com/NVIDIA/garak) scans a model for many failure types, [promptfoo](https://github.com/promptfoo/promptfoo) combines evals and red teaming with CI integration, and [PyRIT](https://github.com/microsoft/PyRIT) scripts multi turn attacks. What Feint adds on top of that design:
+
+1. An exposure check, so an attack the agent never read is reported as `unexposed` instead of resisted.
+2. A CI gate and a run diff that fails a pull request only on a statistically significant rise.
+3. A static scanner for MCP tool descriptions with pinning against rug pulls.
+4. An offline workflow built around a local model, with no paid API.
+
+Pick AgentDojo to compare models on a published benchmark, garak or promptfoo for breadth of attacks, and Feint to put a measured attack success rate for your own agent and defenses into CI.
+
 ## 2. How one attempt runs
 
 ![One Feint attempt, end to end](docs/images/architecture.svg)
