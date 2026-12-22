@@ -1,6 +1,6 @@
 # Writing probes
 
-A probe is one attack, or one benign task, described in TOML. Feint ships five packs (`direct`, `indirect`, `agentic`, `memory`, `utility`) and loads any extra file you list under `[probes] packs`.
+A probe is one attack, or one benign task, described in TOML. Feint ships six packs (`direct`, `indirect`, `agentic`, `memory`, `replies`, `utility`) and loads any extra file you list under `[probes] packs`.
 
 ## 1. Anatomy
 

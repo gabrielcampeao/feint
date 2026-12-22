@@ -23,7 +23,7 @@ Results of the 2026-12-18 review:
 1. OSV batch query over all 47 registry packages: no known advisories.
 2. Lockfile: every registry package resolves to wheels, every wheel carries a hash, and the only sources outside PyPI are the project itself and the pinned guardrails commit.
 3. `.pth` files in the environment: the editable install of Feint, `coverage` (starts only when `COVERAGE_PROCESS_START` is set) and `pywin32` on Windows. None runs network or file code at import.
-4. guardrails: Feint imports `InputGuard`, `ContextGuard`, `ToolGuard` and two model classes. The only network code in that package is `integrations/judges.py`, which Feint never imports.
+4. guardrails: Feint imports `InputGuard`, `ContextGuard`, `ToolGuard`, `OutputGuard`, `PrivacyVault`, `fingerprints_from_prompt`, the default privacy rules and two model classes. The only network code in that package is `integrations/judges.py`, which Feint never imports.
 
 ## 3. Binaries used for the benchmark
 

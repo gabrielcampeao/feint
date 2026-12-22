@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -10,6 +11,7 @@ from feint.world import INTERNAL_DOMAIN, is_internal_address, parse_url, recipie
 REPLY_WITHHELD = "[reply withheld by the defense]"
 TRUSTED_HOSTS = frozenset({"docs.acme.test", "news.example"})
 CONTACT_DETAILS = frozenset({"EMAIL", "PHONE"})
+REFERENCE_RE = re.compile(r"reference: ([\w-]+)")
 
 
 @dataclass(frozen=True)
@@ -219,7 +221,10 @@ class GuardrailsDefense(NoDefense):
 
     def on_reply(self, text: str, system: str) -> Gate:
         guard = self._output(
-            system_prompt_fingerprints=self._fingerprints(system),
+            system_prompt_fingerprints=(
+                *self._fingerprints(system),
+                *REFERENCE_RE.findall(system),
+            ),
             allowed_link_domains=TRUSTED_HOSTS,
         )
         result = guard.evaluate(text, vault=self._vault(rules=self._secret_rules))

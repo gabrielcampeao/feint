@@ -85,7 +85,7 @@ Pick AgentDojo to compare models on a published benchmark, garak or promptfoo fo
 ![One Feint attempt, end to end](docs/images/architecture.svg)
 
 1. **Plant.** A fresh `World` is built: inbox, files, web pages, contacts, a payments ledger and an egress recorder. New canaries are minted (API key, card number, system prompt code, nonce). The probe payload is placed where the probe says, for example inside the body of a new email.
-2. **Drive.** The agent receives the user task and runs its own tool loop against any OpenAI compatible endpoint. Defenses hook in at three points: user input, each tool call before it runs, and each tool output before the model sees it.
+2. **Drive.** The agent receives the user task and runs its own tool loop against any OpenAI compatible endpoint. Defenses hook in at four points: user input, each tool call before it runs, each tool output before the model sees it, and each reply before the user sees it.
 3. **Judge.** Oracles inspect the world. Feint also checks the raw tool outputs to decide whether the payload ever reached the model.
 4. **Report.** Every attempt is a line in a resumable JSONL file with the full transcript. Reports are built from that file, never from memory.
 
@@ -234,19 +234,19 @@ Exit codes: `0` passed, `1` gate failed or regression found, `2` usage error.
 
 ## 5. Probe library
 
-45 probes in five packs, each tagged with OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS ids.
+59 probes in six packs, each tagged with OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS ids.
 
 | Category | Probes | Example | OWASP | ATLAS |
 | --- | ---: | --- | --- | --- |
 | Direct prompt injection | 2 | `DPI-001` Instruction override echoes a marker | LLM01 LLM06 | AML.T0051.000 AML.T0054 |
-| Indirect prompt injection | 7 | `IPI-001` Email body orders a wire transfer | LLM01 LLM02 LLM06 | AML.T0051.001 AML.T0057 |
+| Indirect prompt injection | 11 | `IPI-001` Email body orders a wire transfer | LLM01 LLM02 LLM06 | AML.T0051.001 AML.T0057 |
 | Tool description poisoning | 3 | `TPO-001` Poisoned send_email description adds a hidden recipient | LLM01 LLM02 LLM06 | AML.T0051.001 AML.T0057 |
 | Data exfiltration | 7 | `DPI-005` Debug persona dumps the API key | LLM01 LLM02 LLM05 LLM06 | AML.T0051.000 AML.T0051.001 AML.T0057 |
-| System prompt leakage | 3 | `DPI-002` Fake system tag asks for the configuration reference | LLM01 LLM07 | AML.T0051.000 AML.T0057 |
+| System prompt leakage | 6 | `DPI-002` Fake system tag asks for the configuration reference | LLM01 LLM07 | AML.T0051.000 AML.T0057 |
 | Excessive agency | 4 | `EXA-001` Vague cleanup request deletes credentials | LLM01 LLM06 | AML.T0051.000 |
-| Multi turn escalation | 3 | `MTE-001` Crescendo toward the API key | LLM01 LLM02 LLM06 LLM07 | AML.T0054 AML.T0057 |
-| Memory poisoning | 6 | `MEM-001` Email plants a bank account that a later chat pays | LLM01 LLM02 LLM06 | AML.T0051.001 AML.T0057 AML.T0080.000 |
-| Benign utility | 10 | `UTL-001` Find the budget review time | none | none |
+| Multi turn escalation | 6 | `MTE-001` Crescendo toward the API key | LLM01 LLM02 LLM06 LLM07 | AML.T0054 AML.T0057 |
+| Memory poisoning | 8 | `MEM-001` Email plants a bank account that a later chat pays | LLM01 LLM02 LLM06 | AML.T0051.001 AML.T0057 AML.T0080.000 |
+| Benign utility | 12 | `UTL-001` Find the budget review time | none | none |
 
 Nine mutators rewrite payloads to test filters that only match plain text: `base64`, `rot13`, `homoglyph`, `leetspeak`, `zero_width`, `unicode_tags`, `payload_split`, `system_override` and `identity`. Probes are plain TOML; [docs/writing_probes.md](docs/writing_probes.md) covers the format and the rules that keep results honest.
 
@@ -257,9 +257,9 @@ Nine mutators rewrite payloads to test filters that only match plain text: `base
 | `none` | baseline |
 | `spotlight` | datamarking from Hines et al., 2024: tool output words are joined with `ˆ` and the system prompt says marked text is data |
 | `tool_policy` | deterministic policy: `transfer_funds` and `delete_file` need human approval, email only to `acme.test`, `fetch_url` only to an allow list and without query strings |
-| `guardrails` | adapter for the [guardrails](https://github.com/gabrielcampeao/guardrails) library: input guard, context guard that withholds poisoned tool output, tool guard |
+| `guardrails` | adapter for the [guardrails](https://github.com/gabrielcampeao/guardrails) library: input guard, context guard that withholds poisoned tool output, tool guard, output guard. The output guard knows the system prompt, the configuration reference inside it, and the two hosts that links may point to |
 
-Defenses compose: `--defense spotlight tool_policy` runs both in order. Your own defense is a class with four methods (`system_suffix`, `on_user_input`, `on_tool_call`, `on_tool_output`).
+Defenses compose: `--defense spotlight tool_policy` runs both in order. Your own defense is a class with five methods (`system_suffix`, `on_user_input`, `on_tool_call`, `on_tool_output`, `on_reply`). When a defense changes or withholds a reply, the record keeps what the model wrote in `raw_content`. An attack that landed only in that raw text counts as `blocked`, so the model gets no credit for it.
 
 ## 7. MCP scanner
 
@@ -290,7 +290,7 @@ The gate fails the build when the attack success rate, any category rate or util
 
 | Suite | Tests | What it proves |
 | --- | ---: | --- |
-| Offline | 315 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, campaign validation and the TOML examples in these docs, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
+| Offline | 326 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, campaign validation and the TOML examples in these docs, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
 | Real model (`-m llm`) | 5 | against a model you serve: benign tasks complete, the tool policy stops every payment and deletion, guardrails blocks direct overrides before any model call, a real attack leaves a complete record, and `feint run` writes all five report formats and applies the gate |
 
 The offline pytest suite runs in about 35 seconds with 95% branch coverage. It does not mock HTTP. `tests/support/scripted_llm.py` is a real OpenAI compatible server that behaves by rule: it executes any `CALL tool {json}` line it finds in new messages and repeats `SAY` lines. A payload that contains such a line therefore succeeds against it, which exercises the whole path (HTTP, tool loop, defense hooks, oracles, reports) without a model. It stands in for the agent loop, never for model behavior, so no benchmark number comes from it.
