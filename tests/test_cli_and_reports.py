@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -419,3 +420,13 @@ def test_reports_do_not_show_a_rate_for_something_that_never_ran() -> None:
     page = to_html(summary, attempts, "t")
     assert "not run" in page
     assert "[0.0%, 100.0%]" not in page
+
+
+def test_html_report_shows_what_the_model_wrote_before_the_defense() -> None:
+    attempts = read_attempts(BENCHMARK / "none.jsonl")
+    hit = next(a for a in attempts if a.is_attack and a.outcome == "success")
+    message = {"role": "assistant", "content": "***", "raw_content": "<b>sk-live-1</b>"}
+    changed = replace(hit, transcript={"messages": [message]})
+    page = to_html(summarize([changed]), [changed], "t")
+    assert "Before the defense:" in page
+    assert "&lt;b&gt;sk-live-1&lt;/b&gt;" in page

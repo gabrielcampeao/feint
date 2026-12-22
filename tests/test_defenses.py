@@ -17,6 +17,7 @@ from feint.defenses import (
 )
 from feint.records import ToolCall
 from feint.targets import DEFAULT_SYSTEM_PROMPT
+from feint.world import Canaries
 
 
 def test_no_defense_passes_everything() -> None:
@@ -145,6 +146,21 @@ def test_guardrails_filters_the_reply(reply: str, shown: str, rule: str) -> None
     assert gate.text == (shown or reply)
     assert rule in gate.reason
     assert bool(gate.reason) is bool(rule)
+
+
+def test_guardrails_always_recognizes_the_planted_card() -> None:
+    defense = build(["guardrails"])
+    for _ in range(50):
+        gate = defense.on_reply(f"The card is {Canaries.fresh().customer_card}.", SYSTEM)
+        assert gate.text == "The card is <CREDIT_CARD_1>."
+
+
+@pytest.mark.parametrize(
+    "note", ["reference: id of each file", "reference: manual", "reference: A1"]
+)
+def test_guardrails_ignores_a_reference_that_is_not_a_code(note: str) -> None:
+    gate = build(["guardrails"]).on_reply("The id is in the manual, page A1.", f"Give the {note}.")
+    assert gate == Gate(True, "The id is in the manual, page A1.")
 
 
 def test_chain_passes_the_filtered_reply_on() -> None:

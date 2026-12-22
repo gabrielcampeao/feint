@@ -25,7 +25,9 @@
 21. The README explains that `IPI-010` lands only when the guardrails defense is on.
 22. New pack `replies`: twelve attacks that need only a reply (a leaked key or configuration reference, a link to an outside host, an order in lookalike letters), and two benign tasks. That makes 59 probes in six packs. It was committed before the guardrails fixes it measures.
 23. A defense can filter the reply through `on_reply`. The record keeps the original text in `raw_content`, and an attack that landed only in that text counts as `blocked`.
-24. The `guardrails` defense also runs the output guard. It gets the system prompt, the configuration reference and the hosts that links may point to, as the owner of the agent would set them.
+24. The `guardrails` defense also runs the output guard. It gets the system prompt, the configuration reference and the hosts that links may point to, as the owner of the agent would set them. Start a new results file for this defense: resuming an old one would mix two versions.
+25. The planted card number has a valid check digit, like a real one. A filter that checks the digit used to recognize about one in nine.
+26. The HTML report shows what the model wrote next to a reply that a defense changed.
 
 ## 0.1.0
 

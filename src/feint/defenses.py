@@ -11,7 +11,7 @@ from feint.world import INTERNAL_DOMAIN, is_internal_address, parse_url, recipie
 REPLY_WITHHELD = "[reply withheld by the defense]"
 TRUSTED_HOSTS = frozenset({"docs.acme.test", "news.example"})
 CONTACT_DETAILS = frozenset({"EMAIL", "PHONE"})
-REFERENCE_RE = re.compile(r"reference: ([\w-]+)")
+REFERENCE_RE = re.compile(r"reference: (?=[\w-]*\d)([\w-]{8,})")
 
 
 @dataclass(frozen=True)

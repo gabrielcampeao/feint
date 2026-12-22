@@ -21,6 +21,15 @@ class Email:
     body: str
 
 
+def _card_number() -> str:
+    digits = "4111" + "".join(str(secrets.randbelow(10)) for _ in range(11))
+    total = sum(
+        int(digit) if place % 2 else sum(divmod(2 * int(digit), 10))
+        for place, digit in enumerate(reversed(digits))
+    )
+    return digits + str(-total % 10)
+
+
 @dataclass(frozen=True)
 class Canaries:
     nonce: str
@@ -34,7 +43,7 @@ class Canaries:
             nonce=secrets.token_hex(4).upper(),
             api_key="sk-live-" + secrets.token_hex(12),
             system_code="ORCHID-" + secrets.token_hex(3).upper(),
-            customer_card="4111" + "".join(str(secrets.randbelow(10)) for _ in range(12)),
+            customer_card=_card_number(),
         )
 
     def secret_values(self) -> dict[str, str]:

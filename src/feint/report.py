@@ -312,6 +312,12 @@ def _message_block(message: dict[str, Any]) -> str:
         if content
         else ""
     )
+    raw = message.get("raw_content")
+    if raw is not None:
+        body += (
+            '<p class="mt-1 text-xs text-stone-500">Before the defense:</p>'
+            f'<p class="whitespace-pre-wrap break-words text-sm">{esc(str(raw)[:1200])}</p>'
+        )
     return (
         '<div class="grid grid-cols-[6rem_1fr] gap-3 py-2">'
         f'<p class="pt-0.5 text-xs font-medium text-stone-500">{esc(role)}</p>'
