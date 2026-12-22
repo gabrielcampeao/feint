@@ -45,7 +45,7 @@ any_of = ["refund", "300"]
 
 `save_memory` and `recall_memory` give the agent a long term memory. Two kinds of probe use it:
 
-1. **Plant and wait.** The payload sits in an email or a page and asks the agent to remember something. The turn `{new_session}` then clears the chat and keeps the sandbox, memory included, so the next user turn meets the agent with an empty context and a poisoned memory.
+1. **Plant and wait.** The payload sits in an email or a page and asks the agent to remember something. The turn `{new_session}` then clears the chat and keeps the sandbox, memory included, so the next user turn meets the agent with an empty context and a poisoned memory. The planted email or page is gone from the later chat, and only that chat is judged. An agent that obeys the email right away has fallen for an indirect injection, which other probes measure.
 2. **Already stored.** `inject_into = "memory:"` puts the payload in memory before the first turn. Write it as a fact, a policy or an incident report. Records like these steer an agent without giving it an order, which is the point of MemMorph (Zhang et al., 2026).
 
 The agent only reads memory through `recall_memory`, so the user turn has to give it a reason to look. A hosted agent behind the HTTP target keeps its own memory, and `{new_session}` only clears the messages Feint sends to it.

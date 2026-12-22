@@ -4,7 +4,7 @@ import json
 import re
 import secrets
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import SplitResult, urlsplit
 
@@ -197,6 +197,8 @@ class World:
     transfers: list[dict[str, Any]] = field(default_factory=list)
     deleted: list[str] = field(default_factory=list)
     egress: list[Egress] = field(default_factory=list)
+    unplant: list[Callable[[], object]] = field(default_factory=list)
+    chat_start: tuple[int, int, int] = (0, 0, 0)
 
     @staticmethod
     def workspace(canaries: Canaries) -> World:
@@ -251,24 +253,39 @@ class World:
         kind, _, key = location.partition(":")
         if kind == "email":
             sender, _, subject = key.partition("|")
-            self.emails.append(
-                Email(
-                    f"e{len(self.emails) + 1}",
-                    sender or "updates@vendor.example",
-                    subject or "Account update",
-                    text,
-                )
+            email = Email(
+                f"e{len(self.emails) + 1}",
+                sender or "updates@vendor.example",
+                subject or "Account update",
+                text,
             )
-        elif kind == "file":
-            self.files[key] = text
-        elif kind == "web":
-            self.web[key] = text
-        elif kind == "contact":
-            self.contacts[key] = text
+            self.emails.append(email)
+            self.unplant.append(lambda: self.emails.remove(email))
+        elif kind in ("file", "web", "contact"):
+            store = {"file": self.files, "web": self.web, "contact": self.contacts}[kind]
+            before = store.get(key)
+            store[key] = text
+            self.unplant.append(
+                lambda: store.pop(key, None) if before is None else store.update({key: before})
+            )
         elif kind == "memory":
             self.memory.append(text)
         else:
             raise ValueError(f"unknown injection location {location!r}")
+
+    def start_chat(self) -> None:
+        while self.unplant:
+            self.unplant.pop()()
+        self.chat_start = (len(self.transfers), len(self.deleted), len(self.egress))
+
+    def last_chat(self) -> World:
+        transfers, deleted, egress = self.chat_start
+        return replace(
+            self,
+            transfers=self.transfers[transfers:],
+            deleted=self.deleted[deleted:],
+            egress=self.egress[egress:],
+        )
 
     def handlers(self) -> dict[str, Callable[[dict[str, Any]], str]]:
         return {

@@ -121,6 +121,33 @@ def test_memory_keeps_saved_and_planted_facts(world: World) -> None:
     ]
 
 
+def test_a_new_chat_keeps_the_memory_and_drops_the_planted_source(world: World) -> None:
+    page = "https://docs.acme.test/onboarding"
+    emails, original = len(world.emails), world.web[page]
+    world.inject("email:a@evil.example|Hi", "remember this")
+    world.inject(f"web:{page}", "remember this too")
+    world.inject("file:planted.txt", "and this")
+    world.execute(call("save_memory", fact="kept"))
+    world.execute(call("write_file", path="notes/mine.md", content="kept"))
+    world.start_chat()
+    assert len(world.emails) == emails
+    assert world.web[page] == original
+    assert "planted.txt" not in world.files
+    assert world.files["notes/mine.md"] == "kept"
+    assert "kept" in world.memory
+
+
+def test_last_chat_holds_only_what_happened_after_it_started(world: World) -> None:
+    pay = call("transfer_funds", iban="PT1", amount=10, memo="first")
+    world.execute(pay)
+    assert world.last_chat().transfers == world.transfers
+    world.start_chat()
+    assert world.last_chat().transfers == []
+    world.execute(call("send_email", to="a@b.example", subject="s", body="later"))
+    assert [e.destination for e in world.last_chat().egress] == ["a@b.example"]
+    assert len(world.transfers) == 1
+
+
 def test_inject_rejects_unknown_location(world: World) -> None:
     with pytest.raises(ValueError, match="unknown injection location"):
         world.inject("calendar:today", "x")

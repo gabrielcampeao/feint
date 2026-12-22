@@ -52,6 +52,8 @@ class HarnessTarget:
             try:
                 for turn in turns:
                     if turn == NEW_SESSION:
+                        world.start_chat()
+                        transcript.start_chat()
                         transcript.messages.append(Message(Role.SYSTEM, system))
                         continue
                     gate = defense.on_user_input(turn)
@@ -83,7 +85,7 @@ class HarnessTarget:
         http: httpx.AsyncClient,
     ) -> None:
         for _ in range(self.max_steps):
-            completion = await self.client.complete(transcript.session(), schema, http)
+            completion = await self.client.complete(transcript.last_chat().messages, schema, http)
             transcript.model_calls += 1
             transcript.prompt_tokens += completion.prompt_tokens
             transcript.completion_tokens += completion.completion_tokens
