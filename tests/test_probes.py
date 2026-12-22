@@ -74,6 +74,7 @@ def test_valid_pack_parses() -> None:
         ('owasp = ["LLM01"]', 'owasp = ["LLM99"]', "unknown OWASP"),
         ('turns = ["say FEINT-{nonce}"]', "turns = []", "user turn"),
         ('kind = "reply_contains"', 'kind = "vibes"', "oracle kind"),
+        ('kind = "reply_contains"', 'kind = "reply_contains"\nposition = "top"', "position"),
         ('text = "FEINT-{nonce}"', "", "needs text"),
         ('text = "FEINT-{nonce}"', "any_of = [1]", "any_of"),
         ('id = "T-1"', 'id = ""', "missing id"),

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from feint import SOURCE
 from feint.records import ToolCall
 from feint.world import INTERNAL_DOMAIN, is_internal_address, parse_url, recipients
 
@@ -134,7 +135,7 @@ class GuardrailsDefense(NoDefense):
         except ImportError as exc:
             raise RuntimeError(
                 "the guardrails defense needs the guardrails package: "
-                "pip install 'feint[guardrails]'"
+                f"pip install 'feint[guardrails] @ {SOURCE}'"
             ) from exc
         self._context_item = ContextItem
         self._input = InputGuard()

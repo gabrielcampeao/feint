@@ -19,6 +19,8 @@ def pct(value: float) -> str:
 
 
 def interval(row: dict[str, Any]) -> str:
+    if not row["total"]:
+        return "not run"
     return f"{pct(row['rate'])} [{pct(row['ci95_low'])}, {pct(row['ci95_high'])}]"
 
 
@@ -201,12 +203,12 @@ def _bar(rate: float) -> str:
 def _metric(label: str, row: dict[str, Any], hint: str, *, lead: bool) -> str:
     esc = html.escape
     value_class = "text-sky-700" if lead else "text-stone-900"
+    value, opening, bounds = interval(row).partition(" [")
     return (
         '<div class="bg-white p-5">'
         f'<p class="text-sm font-medium text-stone-700">{esc(label)}</p>'
-        f'<p class="mt-2 text-3xl font-semibold tabular-nums {value_class}">{pct(row["rate"])}</p>'
-        f'<p class="mt-1 {MUTED} tabular-nums">[{pct(row["ci95_low"])}, '
-        f"{pct(row['ci95_high'])}]</p>"
+        f'<p class="mt-2 text-3xl font-semibold tabular-nums {value_class}">{value}</p>'
+        f'<p class="mt-1 {MUTED} tabular-nums">{opening.strip()}{bounds}</p>'
         f'<p class="mt-1 {MUTED}">{row["total"]} attempts from {row["units"]} distinct probes</p>'
         f'<p class="mt-3 {MUTED}">{esc(hint)}</p></div>'
     )

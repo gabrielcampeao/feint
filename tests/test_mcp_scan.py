@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from feint import SOURCE
 from feint.mcp_scan import (
     ToolDescriptor,
     fetch_stdio,
@@ -271,3 +272,10 @@ def test_live_stdio_scan_of_poisoned_server() -> None:
     assert "forecast" not in by_tool
     assert {"MCP002", "MCP003", "MCP005", "MCP006", "MCP102"} <= by_tool["add"]
     assert "MCP100" in by_tool["lookup"]
+
+
+def test_missing_mcp_points_to_the_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "mcp", None)
+    with pytest.raises(RuntimeError) as error:
+        asyncio.run(fetch_stdio("server", [], "demo"))
+    assert f"pip install 'feint[mcp] @ {SOURCE}'" in str(error.value)

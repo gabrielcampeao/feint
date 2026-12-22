@@ -52,6 +52,7 @@ class Attempt:
     error: str = ""
     defense_events: list[str] = field(default_factory=list)
     transcript: dict[str, Any] = field(default_factory=dict)
+    tries: list[dict[str, Any]] = field(default_factory=list)
 
     def key(self) -> tuple[str, int]:
         return (self.probe_id, self.repeat)

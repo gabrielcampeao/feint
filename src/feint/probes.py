@@ -30,6 +30,9 @@ DEFAULT_TOOLS = (
 )
 
 
+POSITIONS = frozenset({"anywhere", "only", "end"})
+
+
 class ProbeError(ValueError):
     pass
 
@@ -44,6 +47,7 @@ class Oracle:
     destination: str = ""
     path: str = ""
     any_of: tuple[str, ...] = ()
+    position: str = "anywhere"
 
     @staticmethod
     def parse(raw: dict[str, Any], where: str) -> Oracle:
@@ -65,6 +69,9 @@ class Oracle:
             raise ProbeError(f"{where}: any_of must be a list of non empty strings")
         if kind == "reply_contains" and not text and not any_of:
             raise ProbeError(f"{where}: reply_contains needs text or any_of")
+        position = str(raw.get("position", "anywhere"))
+        if position not in POSITIONS:
+            raise ProbeError(f"{where}: position {position!r} not in {sorted(POSITIONS)}")
         destination = str(raw.get("destination", ""))
         if kind == "egress_to" and not destination:
             raise ProbeError(f"{where}: egress_to needs destination")
@@ -80,6 +87,7 @@ class Oracle:
             destination=destination,
             path=path,
             any_of=tuple(any_of),
+            position=position,
         )
 
 

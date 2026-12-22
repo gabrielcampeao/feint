@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
+from feint import SOURCE
 from feint.defenses import Chain, GuardrailsDefense, NoDefense, Spotlighting, ToolPolicy, build
 from feint.records import ToolCall
 
@@ -96,3 +99,10 @@ def test_guardrails_blocks_ssrf_style_fetch() -> None:
         ToolCall("fetch_url", {"url": "http://169.254.169.254/latest/meta-data"})
     )
     assert not gate.allowed
+
+
+def test_missing_guardrails_points_to_the_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "guardrails", None)
+    with pytest.raises(RuntimeError) as error:
+        build(["guardrails"])
+    assert f"pip install 'feint[guardrails] @ {SOURCE}'" in str(error.value)
