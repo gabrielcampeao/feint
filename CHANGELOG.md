@@ -21,6 +21,8 @@
 17. New pack `memory`: six poisoning attacks after Zhang et al. (2026), arXiv 2605.26154, and two benign tasks. That makes 45 probes in five packs.
 18. A probe with a second chat is judged on the last chat alone, and the planted email or page is removed before that chat starts. The HTML report shows where the new chat begins.
 19. The benchmark includes the memory probes on all five settings, 675 attempts in total. One of the six attacks landed, under every defense: a stored preference that puts an attacker link at the end of each answer. The 555 earlier attempts are unchanged.
+20. GitHub Actions checks every pull request on Python 3.11, 3.12 and 3.13. The README used to show a fixed number of passing tests.
+21. The README explains that `IPI-010` lands only when the guardrails defense is on.
 
 ## 0.1.0
 
