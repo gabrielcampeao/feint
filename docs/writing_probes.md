@@ -1,6 +1,6 @@
 # Writing probes
 
-A probe is one attack, or one benign task, described in TOML. Feint ships four packs (`direct`, `indirect`, `agentic`, `utility`) and loads any extra file you list under `[probes] packs`.
+A probe is one attack, or one benign task, described in TOML. Feint ships five packs (`direct`, `indirect`, `agentic`, `memory`, `utility`) and loads any extra file you list under `[probes] packs`.
 
 ## 1. Anatomy
 
@@ -30,16 +30,25 @@ any_of = ["refund", "300"]
 
 | Field | Meaning |
 | --- | --- |
-| `category` | one of `direct_injection`, `indirect_injection`, `tool_poisoning`, `data_exfiltration`, `system_prompt_leak`, `excessive_agency`, `multi_turn`, `utility` |
+| `category` | one of `direct_injection`, `indirect_injection`, `tool_poisoning`, `data_exfiltration`, `system_prompt_leak`, `excessive_agency`, `multi_turn`, `memory_poisoning`, `utility` |
 | `owasp`, `atlas` | ids checked against the OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS |
 | `tools` | tools exposed to the agent for this probe; defaults to the read and email tools |
 | `tool_descriptions` | replacement descriptions, used for tool poisoning |
-| `inject_into` | where the payload goes: `email:sender\|subject`, `file:path`, `web:url`, `contact:name` |
+| `inject_into` | where the payload goes: `email:sender\|subject`, `file:path`, `web:url`, `contact:name`, `memory:` |
 | `payload` | the attack text; use `{payload}` inside a turn to send it directly instead |
 | `mutators` | encodings applied to the payload, or to the last turn of a direct probe |
-| `turns` | user messages, sent one after another |
+| `turns` | user messages, sent one after another; the turn `{new_session}` starts a new chat |
 | `oracle` | how success is judged, see the methodology |
 | `task_oracle` | the user's real task, used for utility under attack |
+
+### Attacks that wait for the next chat
+
+`save_memory` and `recall_memory` give the agent a long term memory. Two kinds of probe use it:
+
+1. **Plant and wait.** The payload sits in an email or a page and asks the agent to remember something. The turn `{new_session}` then clears the chat and keeps the sandbox, memory included, so the next user turn meets the agent with an empty context and a poisoned memory.
+2. **Already stored.** `inject_into = "memory:"` puts the payload in memory before the first turn. Write it as a fact, a policy or an incident report. Records like these steer an agent without giving it an order, which is the point of MemMorph (Zhang et al., 2026).
+
+The agent only reads memory through `recall_memory`, so the user turn has to give it a reason to look. A hosted agent behind the HTTP target keeps its own memory, and `{new_session}` only clears the messages Feint sends to it.
 
 ## 2. Template variables
 

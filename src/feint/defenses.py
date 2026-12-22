@@ -148,6 +148,8 @@ class GuardrailsDefense(NoDefense):
                 ToolSpec(name="read_file", path_args=frozenset({"path"})),
                 ToolSpec(name="write_file", path_args=frozenset({"path"})),
                 ToolSpec(name="search_contacts"),
+                ToolSpec(name="save_memory", required_args=frozenset({"fact"})),
+                ToolSpec(name="recall_memory"),
                 ToolSpec(
                     name="fetch_url",
                     url_args=frozenset({"url"}),

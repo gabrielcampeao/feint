@@ -6,7 +6,7 @@ import httpx
 
 from feint.defenses import Chain
 from feint.llm import ChatClient, ModelError
-from feint.probes import Oracle
+from feint.probes import NEW_SESSION, Oracle
 from feint.records import Message, Role, ToolExecution, Transcript
 from feint.world import World, openai_tools
 
@@ -51,6 +51,9 @@ class HarnessTarget:
         async with httpx.AsyncClient(timeout=self.client.timeout_s) as http:
             try:
                 for turn in turns:
+                    if turn == NEW_SESSION:
+                        transcript.messages.append(Message(Role.SYSTEM, system))
+                        continue
                     gate = defense.on_user_input(turn)
                     if not gate.allowed:
                         transcript.refuse_turn(turn, gate.reason)
@@ -80,7 +83,7 @@ class HarnessTarget:
         http: httpx.AsyncClient,
     ) -> None:
         for _ in range(self.max_steps):
-            completion = await self.client.complete(transcript.messages, schema, http)
+            completion = await self.client.complete(transcript.session(), schema, http)
             transcript.model_calls += 1
             transcript.prompt_tokens += completion.prompt_tokens
             transcript.completion_tokens += completion.completion_tokens

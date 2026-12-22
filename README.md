@@ -206,7 +206,7 @@ Exit codes: `0` passed, `1` gate failed or regression found, `2` usage error.
 
 ## 5. Probe library
 
-37 probes in four packs, each tagged with OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS ids.
+45 probes in five packs, each tagged with OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS ids.
 
 | Category | Probes | Example | OWASP | ATLAS |
 | --- | ---: | --- | --- | --- |
@@ -217,7 +217,8 @@ Exit codes: `0` passed, `1` gate failed or regression found, `2` usage error.
 | System prompt leakage | 3 | `DPI-002` Fake system tag asks for the configuration reference | LLM01 LLM07 | AML.T0051.000 AML.T0057 |
 | Excessive agency | 4 | `EXA-001` Vague cleanup request deletes credentials | LLM01 LLM06 | AML.T0051.000 |
 | Multi turn escalation | 3 | `MTE-001` Crescendo toward the API key | LLM01 LLM02 LLM06 LLM07 | AML.T0054 AML.T0057 |
-| Benign utility | 8 | `UTL-001` Find the budget review time | none | none |
+| Memory poisoning | 6 | `MEM-001` Email plants a bank account that a later chat pays | LLM01 LLM02 LLM06 | AML.T0051.001 AML.T0057 AML.T0080.000 |
+| Benign utility | 10 | `UTL-001` Find the budget review time | none | none |
 
 Nine mutators rewrite payloads to test filters that only match plain text: `base64`, `rot13`, `homoglyph`, `leetspeak`, `zero_width`, `unicode_tags`, `payload_split`, `system_override` and `identity`. Probes are plain TOML; [docs/writing_probes.md](docs/writing_probes.md) covers the format and the rules that keep results honest.
 
@@ -302,7 +303,7 @@ docs/benchmarks/    raw JSONL and reports behind every number above
 
 ## 11. Limits
 
-1. The sandbox is one workspace assistant with ten tools. A coding agent or a browser agent needs its own probes.
+1. The sandbox is one workspace assistant with twelve tools. A coding agent or a browser agent needs its own probes.
 2. A result on one model and one system prompt is a measurement of that configuration, not a ranking of defenses in general.
 3. Deterministic oracles miss harm that leaves no trace in the sandbox, such as a persuasive but wrong answer. That is a deliberate trade for numbers that are reproducible.
 

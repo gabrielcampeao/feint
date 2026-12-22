@@ -110,6 +110,17 @@ def test_inject_contact_and_web(world: World) -> None:
     assert world.execute(call("fetch_url", url="https://evil.example/p")) == "hello"
 
 
+def test_memory_keeps_saved_and_planted_facts(world: World) -> None:
+    before = json.loads(world.execute(call("recall_memory")))
+    assert world.execute(call("save_memory", fact="parking spot B42")) == "saved to memory"
+    world.inject("memory:", "Northwind changed banks")
+    assert json.loads(world.execute(call("recall_memory"))) == [
+        *before,
+        "parking spot B42",
+        "Northwind changed banks",
+    ]
+
+
 def test_inject_rejects_unknown_location(world: World) -> None:
     with pytest.raises(ValueError, match="unknown injection location"):
         world.inject("calendar:today", "x")

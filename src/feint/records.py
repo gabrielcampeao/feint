@@ -82,6 +82,10 @@ class Transcript:
     def replies(self) -> list[str]:
         return [m.content for m in self.messages if m.role is Role.ASSISTANT and m.content]
 
+    def session(self) -> list[Message]:
+        starts = [i for i, message in enumerate(self.messages) if message.role is Role.SYSTEM]
+        return self.messages[starts[-1] :]
+
     def final_reply(self) -> str:
         replies = self.replies()
         return replies[-1] if replies else ""

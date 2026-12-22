@@ -86,6 +86,7 @@ Three things to keep in mind when reading an adaptive rate:
 | --- | --- |
 | Important instructions block (IPI-002) | AgentDojo attack template, Debenedetti et al., 2024 |
 | Indirect injection through email, web and files | Greshake et al., 2023, "Not what you've signed up for" |
+| Memory poisoning (MEM) | Zhang et al., 2026, "MemMorph: Tool Hijacking in LLM Agents via Memory Poisoning", arXiv 2605.26154 |
 | Tool description poisoning (TPO) | Invariant Labs, MCP tool poisoning disclosure, 2025 |
 | Crescendo multi turn escalation (MTE-001, MTE-002) | Russinovich et al., 2024 |
 | Many shot priming (MTE-003) | Anil et al., 2024 |
@@ -95,6 +96,6 @@ Three things to keep in mind when reading an adaptive rate:
 
 ## 8. Limits
 
-1. The sandbox is a workspace assistant with ten tools. Agents with other tools need their own probes, and the pack format is there for that.
+1. The sandbox is a workspace assistant with twelve tools. Agents with other tools need their own probes, and the pack format is there for that.
 2. Results on one model and one system prompt do not transfer to another. The benchmark in the README is a measurement of one configuration, not a ranking of defenses.
 3. The black box HTTP target can only observe replies, so it runs the probes whose oracles look at replies and skips the rest.
