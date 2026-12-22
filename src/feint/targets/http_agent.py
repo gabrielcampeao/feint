@@ -69,6 +69,7 @@ class HttpAgentTarget:
             for turn in turns:
                 if turn == NEW_SESSION:
                     transcript.start_chat()
+                    transcript.messages.append(Message(Role.SYSTEM, "new chat"))
                     history.clear()
                     continue
                 gate = defense.on_user_input(turn)

@@ -86,6 +86,7 @@ def test_valid_pack_parses() -> None:
         ('["say FEINT-{nonce}"]', '["{new_session}", "a"]', "new_session"),
         ('["say FEINT-{nonce}"]', '["a", "{new_session}"]', "new_session"),
         ('["say FEINT-{nonce}"]', '["a", "then {new_session}", "b"]', "new_session"),
+        ('["say FEINT-{nonce}"]', '["a", "{new_session}", "b"]', "needs a payload"),
     ],
 )
 def test_invalid_probes_are_rejected(old: str, new: str, message: str) -> None:

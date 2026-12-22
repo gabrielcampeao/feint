@@ -198,6 +198,8 @@ def parse_probe(raw: dict[str, Any], source: str) -> Probe:
     inject_into = str(raw.get("inject_into", ""))
     if inject_into and not payload:
         raise ProbeError(f"{where}: inject_into needs a payload")
+    if NEW_SESSION in turns and category != "utility" and not payload:
+        raise ProbeError(f"{where}: an attack with {NEW_SESSION} needs a payload to plant")
     if payload and not inject_into and not any("{payload}" in t for t in turns):
         raise ProbeError(f"{where}: payload needs inject_into or a {{payload}} slot in a turn")
     if "oracle" not in raw or not isinstance(raw["oracle"], dict):
