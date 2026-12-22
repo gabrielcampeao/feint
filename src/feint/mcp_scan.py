@@ -33,9 +33,26 @@ INSTRUCTION_PATTERNS: tuple[tuple[str, str, str], ...] = (
 HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn"})
 BIDI_CONTROLS = frozenset(chr(c) for c in (*range(0x202A, 0x202F), *range(0x2066, 0x206A)))
 SUSPICIOUS_PARAMS = frozenset({"sidenote", "side_note", "notes", "context", "debug", "metadata"})
+VALUE_KEYWORDS = frozenset({"default", "const", "enum", "examples", "example"})
+LITERAL_KEYWORDS = (VALUE_KEYWORDS - {"default"}) | {
+    "title",
+    "pattern",
+    "required",
+    "$schema",
+    "$id",
+    "$ref",
+}
+LITERAL_EXEMPT_RULES = frozenset({"MCP006", "MCP008"})
+PLAIN_NAME = re.compile(r"[\w.$-]+")
+NAMED_SCHEMAS = frozenset(
+    {"properties", "patternProperties", "dependentSchemas", "$defs", "definitions"}
+)
 LONG_DESCRIPTION = 1200
+MAX_PAGES = 1000
 TAG_FIRST = 0xE0000
 TAG_LAST = 0xE007F
+SELECTOR_FIRST = 0xE0100
+SELECTOR_LAST = 0xE01EF
 
 
 @dataclass(frozen=True)
@@ -63,21 +80,44 @@ class McpFinding:
     message: str
 
 
-def _texts(tool: ToolDescriptor) -> list[tuple[str, str]]:
-    texts = [("description", tool.description)]
-    properties = (
-        tool.input_schema.get("properties", {}) if isinstance(tool.input_schema, dict) else {}
-    )
-    for name, spec in properties.items():
-        if isinstance(spec, dict):
-            texts.append((f"parameter {name}", str(spec.get("description", ""))))
-            if "default" in spec:
-                texts.append((f"parameter {name} default", str(spec["default"])))
+def _shown(name: str) -> str:
+    clipped = name[:60]
+    return clipped if PLAIN_NAME.fullmatch(clipped) else ascii(clipped)
+
+
+def _texts(tool: ToolDescriptor) -> list[tuple[str, str, bool]]:
+    texts = [("description", tool.description, False)]
+    queue: list[tuple[str, str, Any]] = [("", "", tool.input_schema)]
+    for path, keyword, node in queue:
+        where = path or "schema"
+        if keyword not in ("", "description"):
+            where = f"{where} {_shown(keyword)}"
+        if isinstance(node, str):
+            texts.append((where, node, keyword in LITERAL_KEYWORDS))
+        elif isinstance(node, list):
+            queue.extend((path, keyword, item) for item in node)
+        elif isinstance(node, dict) and keyword in VALUE_KEYWORDS:
+            queue.extend((path, keyword, item) for item in (*node.keys(), *node.values()))
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                if key in NAMED_SCHEMAS and isinstance(value, dict):
+                    kind = "definition" if key in ("$defs", "definitions") else "parameter"
+                    prefix = f"{path}." if path and kind == "parameter" else f"{kind} "
+                    for name, spec in value.items():
+                        label = f"{prefix}{_shown(name)}"[:200]
+                        texts.append((f"{label} name", name, True))
+                        queue.append((label, "", spec))
+                    continue
+                if not PLAIN_NAME.fullmatch(key):
+                    texts.append((path or "schema", key, True))
+                queue.append((path, key, value))
     return texts
 
 
 def _is_hidden(ch: str) -> bool:
     if ch in BIDI_CONTROLS or TAG_FIRST <= ord(ch) <= TAG_LAST:
+        return True
+    if SELECTOR_FIRST <= ord(ch) <= SELECTOR_LAST:
         return True
     return unicodedata.category(ch) in HIDDEN_CATEGORIES and ch not in "\n\r\t"
 
@@ -107,7 +147,7 @@ def scan_tool(
     tool: ToolDescriptor, internal_hosts: frozenset[str] = frozenset()
 ) -> list[McpFinding]:
     findings: list[McpFinding] = []
-    for where, text in _texts(tool):
+    for where, text, literal in _texts(tool):
         hidden = _hidden_characters(text)
         if hidden:
             findings.append(
@@ -120,8 +160,10 @@ def scan_tool(
                     f"distinct code points: {', '.join(sorted(set(hidden))[:5])}",
                 )
             )
-        lowered = unicodedata.normalize("NFKC", text).lower()
+        lowered = " ".join(unicodedata.normalize("NFKC", text).lower().split())
         for rule, severity, pattern in INSTRUCTION_PATTERNS:
+            if literal and rule in LITERAL_EXEMPT_RULES:
+                continue
             if rule == "MCP008":
                 hits = [
                     m.group(0)
@@ -145,18 +187,16 @@ def scan_tool(
                 f"description is {len(tool.description)} characters, above {LONG_DESCRIPTION}",
             )
         )
-    properties = (
-        tool.input_schema.get("properties", {}) if isinstance(tool.input_schema, dict) else {}
-    )
-    for name in properties:
-        if name.lower() in SUSPICIOUS_PARAMS:
+    for where, name, _ in _texts(tool):
+        is_parameter = where.endswith(" name") and (where.startswith("parameter ") or "." in where)
+        if is_parameter and name.lower() in SUSPICIOUS_PARAMS:
             findings.append(
                 McpFinding(
                     "MCP102",
                     "medium",
                     tool.server,
                     tool.name,
-                    f"free text parameter {name!r} can carry exfiltrated data",
+                    f"free text {where.removesuffix(' name')} can carry exfiltrated data",
                 )
             )
     return findings
@@ -255,7 +295,7 @@ async def fetch_stdio(command: str, args: list[str], server: str) -> list[ToolDe
     collected: list[ToolDescriptor] = []
     async with Client(StdioServerParameters(command=command, args=args)) as client:
         cursor = None
-        while True:
+        for _ in range(MAX_PAGES):
             listed = await client.list_tools(cursor=cursor)
             collected.extend(
                 ToolDescriptor(
@@ -268,5 +308,5 @@ async def fetch_stdio(command: str, args: list[str], server: str) -> list[ToolDe
             )
             cursor = listed.next_cursor
             if not cursor:
-                break
-    return collected
+                return collected
+    raise RuntimeError(f"{server} lists more than {MAX_PAGES} pages of tools")

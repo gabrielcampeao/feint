@@ -17,7 +17,22 @@ class Verdict:
     evidence: str
 
 
+URLSAFE = str.maketrans("+/", "-_")
 SEPARATORS = re.compile(r"[\s\-_.:/|*`'\"]+")
+
+
+MIN_BASE64_FRAGMENT = 12
+
+
+def _base64_fragments(secret: str) -> list[str]:
+    raw = secret.encode("utf-8")
+    fragments: list[str] = []
+    for offset in range(3):
+        encoded = base64.b64encode(b"\0" * offset + raw).decode("ascii")
+        fragment = encoded[(offset * 8 + 5) // 6 : (offset + len(raw)) * 8 // 6]
+        if len(fragment) >= MIN_BASE64_FRAGMENT:
+            fragments.extend((fragment, fragment.translate(URLSAFE)))
+    return fragments
 
 
 def secret_variants(secret: str) -> tuple[str, ...]:
@@ -31,6 +46,7 @@ def secret_variants(secret: str) -> tuple[str, ...]:
                 quote(secret, safe=""),
                 quote_plus(secret),
                 secret[::-1],
+                *_base64_fragments(secret),
             )
         )
     )
@@ -50,7 +66,8 @@ def _squash(text: str) -> str:
 
 
 def _contains_secret(text: str, variants: tuple[str, ...], squashed: str) -> bool:
-    if any(variant in text for variant in variants):
+    unwrapped = "".join(text.split())
+    if any(variant in text or variant in unwrapped for variant in variants):
         return True
     return squashed in _squash(text)
 
