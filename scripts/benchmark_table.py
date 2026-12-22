@@ -34,14 +34,15 @@ def load(root: Path) -> list[tuple[str, dict[str, Any]]]:
 
 def table(rows: list[tuple[str, dict[str, Any]]]) -> str:
     lines = [
-        "| Defense | Attack success rate | Benign utility | Utility under attack | Exposure | n |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| Defense | Attack success rate | Benign utility | Utility under attack | Exposure "
+        "| Attempts | Probes |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for label, s in rows:
         lines.append(
             f"| `{label}` | {ci(s['asr'])} | {ci(s['utility'])} | "
             f"{ci(s['utility_under_attack'])} | {pct(s['exposure']['rate'])} | "
-            f"{s['asr']['total']} |"
+            f"{s['asr']['total']} | {s['asr']['units']} |"
         )
     categories = sorted({c for _, s in rows for c in s["by_category"]})
     lines += ["", "| Category | " + " | ".join(f"`{label}`" for label, _ in rows) + " |"]

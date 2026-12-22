@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
 from feint.config import Gate
-from feint.stats import two_proportion_p_value
+from feint.stats import exact_p_value
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class Delta:
     head_rate: float
     base_total: int
     head_total: int
+    change: float
     p_value: float
     regression: bool
 
@@ -68,32 +70,40 @@ class Delta:
 def diff(
     base: dict[str, Any], head: dict[str, Any], tolerance: float = 0.0, alpha: float = 0.05
 ) -> list[Delta]:
-    rows = [("overall", base["asr"], head["asr"])]
-    categories = sorted(set(base["by_category"]) | set(head["by_category"]))
-    empty = {"hits": 0, "total": 0, "rate": 0.0}
-    for category in categories:
-        rows.append(
-            (
-                category,
-                base["by_category"].get(category, empty),
-                head["by_category"].get(category, empty),
-            )
-        )
-    deltas = []
-    for scope, before, after in rows:
-        p_value = two_proportion_p_value(
-            after["hits"], after["total"], before["hits"], before["total"]
-        )
-        increase = after["rate"] - before["rate"]
-        deltas.append(
-            Delta(
-                scope=scope,
-                base_rate=before["rate"],
-                head_rate=after["rate"],
-                base_total=before["total"],
-                head_total=after["total"],
-                p_value=p_value,
-                regression=increase > tolerance and p_value < alpha,
-            )
-        )
-    return deltas
+    before = {probe["probe_id"]: probe["asr"] for probe in base["probes"]}
+    overall: list[tuple[int, int, int, int]] = []
+    by_category: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)
+    for probe in head["probes"]:
+        old, new = before.get(probe["probe_id"]), probe["asr"]
+        if old is not None:
+            pair = (old["hits"], old["total"], new["hits"], new["total"])
+            overall.append(pair)
+            by_category[probe["category"]].append(pair)
+    if not overall:
+        raise ValueError("no attack was scored in both runs, nothing to compare")
+    return [
+        _delta(scope, pairs, tolerance, alpha)
+        for scope, pairs in [("overall", overall), *sorted(by_category.items())]
+    ]
+
+
+def _delta(
+    scope: str, pairs: list[tuple[int, int, int, int]], tolerance: float, alpha: float
+) -> Delta:
+    base_hits, base_total, head_hits, head_total = (
+        sum(pair[column] for pair in pairs) for column in range(4)
+    )
+    change = sum((h * n - b * m) / (n + m) for b, n, h, m in pairs) / sum(
+        n * m / (n + m) for _, n, _, m in pairs
+    )
+    p_value = exact_p_value(pairs)
+    return Delta(
+        scope=scope,
+        base_rate=base_hits / base_total,
+        head_rate=head_hits / head_total,
+        base_total=base_total,
+        head_total=head_total,
+        change=change,
+        p_value=p_value,
+        regression=change > tolerance and p_value < alpha,
+    )

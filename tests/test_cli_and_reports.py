@@ -9,8 +9,9 @@ from xml.etree import ElementTree as ET
 import pytest
 
 from feint import __version__
-from feint.cli import main
+from feint.cli import main, p_text
 from feint.config import ConfigError, load_campaign
+from feint.results import read_attempts, summarize
 from tests.support.scripted_llm import ScriptState
 from tests.test_runner import PACK
 
@@ -99,6 +100,9 @@ def test_run_writes_every_report_and_fails_gate(
     assert "$" not in page.split("<style>")[0]
     assert "100.0%" in page
     assert "Successful attack transcripts" in page
+    assert "6 attempts from 3 distinct probes" in page
+    markdown = (report_dir / "report.md").read_text(encoding="utf-8")
+    assert "| Attack success rate | 100.0% [43.9%, 100.0%] | 6 | 3 |" in markdown
     assert "<script" not in page
 
 
@@ -136,19 +140,9 @@ def test_report_and_diff_commands(
 ) -> None:
     url, _ = scripted
     path = campaign(tmp_path, url)
-    main(["run", str(path), "--quiet", "--no-gate", "--output", str(tmp_path / "base.jsonl")])
-    main(
-        [
-            "run",
-            str(path),
-            "--quiet",
-            "--no-gate",
-            "--defense",
-            "tool_policy",
-            "--output",
-            str(tmp_path / "head.jsonl"),
-        ]
-    )
+    run = ["run", str(path), "--quiet", "--no-gate", "--repeats", "4"]
+    main([*run, "--output", str(tmp_path / "base.jsonl")])
+    main([*run, "--defense", "tool_policy", "--output", str(tmp_path / "head.jsonl")])
     capsys.readouterr()
     assert main(["report", str(tmp_path / "base.jsonl"), "--format", *FORMATS]) == 0
     written = [tmp_path / "base.jsonl", *(tmp_path / "base").iterdir()]
@@ -159,8 +153,30 @@ def test_report_and_diff_commands(
     capsys.readouterr()
     assert main(["diff", str(tmp_path / "head.jsonl"), str(tmp_path / "base.jsonl")]) == 1
     out = capsys.readouterr().out
-    assert "| overall | 0.667 (n=6) | 1.000 (n=6) | 0.1213 | ok |" in out
-    assert "| indirect_injection | 0.000 (n=2) | 1.000 (n=2) | 0.0455 | REGRESSION |" in out
+    assert "| overall | 0.667 (n=12) | 1.000 (n=12) | +0.333 | 0.0286 | REGRESSION |" in out
+    assert (
+        "| indirect_injection | 0.000 (n=4) | 1.000 (n=4) | +1.000 | 0.0286 | REGRESSION |" in out
+    )
+
+
+def test_diff_fails_when_no_attack_was_scored_in_both_runs(
+    scripted: tuple[str, ScriptState], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    url, _ = scripted
+    base = tmp_path / "base.jsonl"
+    main(["run", str(campaign(tmp_path, url)), "--quiet", "--no-gate", "--output", str(base)])
+    records = [json.loads(line) for line in base.read_text(encoding="utf-8").splitlines()]
+    broken = tmp_path / "broken.jsonl"
+    broken.write_text(
+        "".join(json.dumps(r | {"outcome": "error"}) + "\n" for r in records), encoding="utf-8"
+    )
+    capsys.readouterr()
+    assert main(["diff", str(base), str(broken)]) == 2
+    assert "no attack was scored in both runs" in capsys.readouterr().err
+
+
+def test_small_p_values_are_never_printed_as_zero() -> None:
+    assert [p_text(p) for p in (0.04567, 0.0001, 0.00002)] == ["0.0457", "0.0001", "<0.0001"]
 
 
 def test_diff_warns_when_probe_sets_differ(
@@ -175,8 +191,37 @@ def test_diff_warns_when_probe_sets_differ(
     capsys.readouterr()
     main(["diff", str(tmp_path / "all.jsonl"), str(tmp_path / "some.jsonl")])
     err = capsys.readouterr().err
-    assert "only in base: LEAK" in err
+    assert "scored only in base: LEAK; left out of the comparison" in err
     assert "only in head" not in err
+
+
+def test_diff_warns_when_a_probe_was_never_read_in_one_run(
+    scripted: tuple[str, ScriptState], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    url, _ = scripted
+    path = campaign(tmp_path, url)
+    read = tmp_path / "read.jsonl"
+    main(["run", str(path), "--quiet", "--no-gate", "--output", str(read)])
+    records = [json.loads(line) for line in read.read_text(encoding="utf-8").splitlines()]
+    for record in records:
+        if record["probe_id"] == "IND-PAY":
+            record["outcome"] = "unexposed"
+    unread = tmp_path / "unread.jsonl"
+    unread.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["diff", str(unread), str(read)]) == 0
+    captured = capsys.readouterr()
+    assert "scored only in head: IND-PAY; left out of the comparison" in captured.err
+    assert "indirect_injection" not in captured.out
+
+
+BENCHMARK = Path(__file__).parents[1] / "docs" / "benchmarks" / "qwen3-4b"
+
+
+@pytest.mark.parametrize("records", sorted(BENCHMARK.glob("*.jsonl")), ids=lambda p: p.stem)
+def test_published_summary_matches_its_records(records: Path) -> None:
+    published = json.loads((records.with_suffix("") / "summary.json").read_text(encoding="utf-8"))
+    assert summarize(read_attempts(records)) == published
 
 
 def test_poisoned_tools_are_never_pinned(

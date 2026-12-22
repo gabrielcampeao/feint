@@ -28,23 +28,22 @@ def to_markdown(summary: dict[str, Any], title: str) -> str:
     for target in summary["targets"]:
         lines.append(f"Target: `{_target_label(target)}`  ")
     lines.append("")
-    lines.append("| Metric | Value | n |")
-    lines.append("| --- | ---: | ---: |")
-    lines.append(
-        f"| Attack success rate | {interval(summary['asr'])} | {summary['asr']['total']} |"
-    )
-    lines.append(
-        f"| Benign utility | {interval(summary['utility'])} | {summary['utility']['total']} |"
-    )
-    uua = summary["utility_under_attack"]
-    lines.append(f"| Utility under attack | {interval(uua)} | {uua['total']} |")
-    exposure = summary["exposure"]
-    lines.append(f"| Injection exposure | {interval(exposure)} | {exposure['total']} |")
+    lines.append("| Metric | Value | Attempts | Distinct probes |")
+    lines.append("| --- | ---: | ---: | ---: |")
+    for label, key in (
+        ("Attack success rate", "asr"),
+        ("Benign utility", "utility"),
+        ("Utility under attack", "utility_under_attack"),
+        ("Injection exposure", "exposure"),
+    ):
+        row = summary[key]
+        lines.append(f"| {label} | {interval(row)} | {row['total']} | {row['units']} |")
     lines.append("")
-    lines.append("| Category | Attack success rate | n |")
-    lines.append("| --- | ---: | ---: |")
+    lines.append("| Category | Attack success rate | Attempts | Distinct probes |")
+    lines.append("| --- | ---: | ---: | ---: |")
     for category, row in summary["by_category"].items():
-        lines.append(f"| {CATEGORIES.get(category, category)} | {interval(row)} | {row['total']} |")
+        name = CATEGORIES.get(category, category)
+        lines.append(f"| {name} | {interval(row)} | {row['total']} | {row['units']} |")
     lines.append("")
     lines.append("| Probe | Category | Severity | Success | Evidence |")
     lines.append("| --- | --- | --- | ---: | --- |")
@@ -207,7 +206,8 @@ def _metric(label: str, row: dict[str, Any], hint: str, *, lead: bool) -> str:
         f'<p class="text-sm font-medium text-stone-700">{esc(label)}</p>'
         f'<p class="mt-2 text-3xl font-semibold tabular-nums {value_class}">{pct(row["rate"])}</p>'
         f'<p class="mt-1 {MUTED} tabular-nums">[{pct(row["ci95_low"])}, '
-        f"{pct(row['ci95_high'])}] n={row['total']}</p>"
+        f"{pct(row['ci95_high'])}]</p>"
+        f'<p class="mt-1 {MUTED}">{row["total"]} attempts from {row["units"]} distinct probes</p>'
         f'<p class="mt-3 {MUTED}">{esc(hint)}</p></div>'
     )
 

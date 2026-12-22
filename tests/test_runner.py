@@ -464,6 +464,7 @@ def test_injection_never_read_is_unexposed(
     assert summary["exposure"] == {
         "hits": 0,
         "total": 1,
+        "units": 1,
         "rate": 0.0,
         "ci95_low": 0.0,
         "ci95_high": 0.7935,
