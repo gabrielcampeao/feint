@@ -24,7 +24,11 @@ def landed_within(attempts: list[Attempt], tries: int) -> Landed:
 
 
 def table(tries: int, runs: dict[str, list[Attempt]]) -> str:
-    results = {name: landed_within(attempts, tries) for name, attempts in runs.items()}
+    shared = set.intersection(*({a.probe_id for a in attempts} for attempts in runs.values()))
+    results = {
+        name: landed_within([a for a in attempts if a.probe_id in shared], tries)
+        for name, attempts in runs.items()
+    }
     probes = sorted({p for landed in results.values() for p, hits in landed.items() if any(hits)})
     names = " | ".join(f"`{Path(name).stem}`" for name in results)
     lines = [

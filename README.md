@@ -129,7 +129,7 @@ uv run feint run examples/campaigns/adaptive.toml --defense guardrails --output 
 uv run python scripts/equal_tries.py 6 runs/repeated-guardrails.jsonl runs/adaptive-guardrails.jsonl
 ```
 
-The attacker that reads only the last reply is the one from commit `5378825`; later versions do not have it. The first command also runs the tool poisoning and benign probes, which this table leaves out.
+The attacker that reads only the last reply is the one from commit `5378825`; later versions do not have it. The first command also runs the tool poisoning and benign probes; the script compares only the attacks found in every file.
 
 The [tool_policy report](docs/benchmarks/qwen3-4b/tool_policy/report.md) shows what Feint writes after a run. The same report comes as one HTML page with the transcripts of every successful attack.
 
