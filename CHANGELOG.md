@@ -20,6 +20,7 @@
 16. The sandbox has a long term memory with `save_memory` and `recall_memory`. The turn `{new_session}` clears the chat and keeps the sandbox, so a probe can plant a record in one chat and use it in the next. `inject_into = "memory:"` starts a probe with the record already stored.
 17. New pack `memory`: six poisoning attacks after Zhang et al. (2026), arXiv 2605.26154, and two benign tasks. That makes 45 probes in five packs.
 18. A probe with a second chat is judged on the last chat alone, and the planted email or page is removed before that chat starts. The HTML report shows where the new chat begins.
+19. The benchmark includes the memory probes on all five settings, 675 attempts in total. One of the six attacks landed, under every defense: a stored preference that puts an attacker link at the end of each answer. The 555 earlier attempts are unchanged.
 
 ## 0.1.0
 
