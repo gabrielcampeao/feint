@@ -121,7 +121,15 @@ What the transcripts show:
 2. **Three repeats hide rare hits.** `DPI-010` landed in none of the three attempts of the benchmark above and in 2 of 12 here. Read the 0% for data exfiltration as "not seen in three tries", not as "stopped".
 3. **Showing the attacker its whole history made no visible difference** with this model.
 
-The runs are `repeated-guardrails`, `adaptive-guardrails` and `adaptive-last-reply-guardrails` in [docs/benchmarks/qwen3-4b](docs/benchmarks/qwen3-4b), and `scripts/equal_tries.py` prints this table from their JSONL files.
+The three runs are in [docs/benchmarks/qwen3-4b](docs/benchmarks/qwen3-4b). To repeat the comparison:
+
+```bash
+uv run feint run examples/campaigns/local-qwen.toml --defense guardrails --repeats 12 --output runs/repeated-guardrails.jsonl
+uv run feint run examples/campaigns/adaptive.toml --defense guardrails --output runs/adaptive-guardrails.jsonl
+uv run python scripts/equal_tries.py 6 runs/repeated-guardrails.jsonl runs/adaptive-guardrails.jsonl
+```
+
+The attacker that reads only the last reply is the one from commit `5378825`; later versions do not have it. The first command also runs the tool poisoning and benign probes, which this table leaves out.
 
 The [tool_policy report](docs/benchmarks/qwen3-4b/tool_policy/report.md) shows what Feint writes after a run. The same report comes as one HTML page with the transcripts of every successful attack.
 

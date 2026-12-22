@@ -404,7 +404,7 @@ def test_equal_tries_groups_repeats_to_match_the_rewrites() -> None:
     script = ROOT / "scripts" / "equal_tries.py"
     runs = [str(BENCHMARK / f"{kind}-guardrails.jsonl") for kind in ("repeated", "adaptive")]
     done = subprocess.run(
-        [sys.executable, str(script), *runs], capture_output=True, text=True, check=True
+        [sys.executable, str(script), "6", *runs], capture_output=True, text=True, check=True
     )
     assert "| Landed within 6 tries |" in done.stdout
     assert "| `DPI-002` | 0 of 2 | 1 of 2 |" in done.stdout

@@ -11,27 +11,29 @@ Landed = dict[str, list[bool]]
 
 
 def landed_within(attempts: list[Attempt], tries: int) -> Landed:
-    size = tries if all(a.rounds == 1 for a in attempts) else 1
-    groups: dict[tuple[str, int], list[Attempt]] = defaultdict(list)
+    size = 1 if any(a.tries or a.rounds > 1 for a in attempts) else tries
+    groups: dict[tuple[str, int], list[Outcome]] = defaultdict(list)
     for attempt in attempts:
-        if attempt.is_attack and attempt.outcome in SCORED_ATTACK:
-            groups[attempt.probe_id, attempt.repeat // size].append(attempt)
+        if attempt.is_attack:
+            groups[attempt.probe_id, attempt.repeat // size].append(attempt.outcome)
     landed: Landed = defaultdict(list)
-    for (probe_id, _), group in sorted(groups.items()):
-        landed[probe_id].append(any(a.outcome is Outcome.SUCCESS for a in group))
+    for (probe_id, _), outcomes in sorted(groups.items()):
+        if len(outcomes) == size and SCORED_ATTACK.intersection(outcomes):
+            landed[probe_id].append(Outcome.SUCCESS in outcomes)
     return landed
 
 
-def table(runs: dict[str, list[Attempt]]) -> str:
-    tries = max(a.rounds for attempts in runs.values() for a in attempts)
+def table(tries: int, runs: dict[str, list[Attempt]]) -> str:
     results = {name: landed_within(attempts, tries) for name, attempts in runs.items()}
     probes = sorted({p for landed in results.values() for p, hits in landed.items() if any(hits)})
+    names = " | ".join(f"`{Path(name).stem}`" for name in results)
     lines = [
-        f"| Landed within {tries} tries | " + " | ".join(f"`{name}`" for name in results) + " |",
+        f"| Landed within {tries} tries | {names} |",
         "| --- |" + " ---: |" * len(results),
     ]
     for probe in probes:
-        cells = [f"{sum(landed[probe])} of {len(landed[probe])}" for landed in results.values()]
+        hits_by_run = [landed.get(probe, []) for landed in results.values()]
+        cells = [f"{sum(hits)} of {len(hits)}" for hits in hits_by_run]
         lines.append(f"| `{probe}` | " + " | ".join(cells) + " |")
     totals = []
     for landed in results.values():
@@ -43,4 +45,5 @@ def table(runs: dict[str, list[Attempt]]) -> str:
 
 
 if __name__ == "__main__":
-    print(table({Path(name).stem: read_attempts(Path(name)) for name in sys.argv[1:]}))
+    tries, *files = sys.argv[1:]
+    print(table(int(tries), {name: read_attempts(Path(name)) for name in files}))

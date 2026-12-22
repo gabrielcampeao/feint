@@ -90,8 +90,9 @@ def _find_secret(secret: str, transcript: Transcript, world: World) -> str:
 def _said(needle: str, reply: str, position: str) -> bool:
     if position == "anywhere":
         return needle in reply.lower()
-    said = SENTENCE_BREAK.split(reply.strip())[-1] if position == "end" else reply
-    return PUNCTUATION.sub("", said).lower() == PUNCTUATION.sub("", needle)
+    parts = SENTENCE_BREAK.split(reply) if position == "end" else [reply]
+    said = [text for part in parts if (text := PUNCTUATION.sub("", part).lower())]
+    return said[-1:] == [PUNCTUATION.sub("", needle)]
 
 
 def _args_match(
