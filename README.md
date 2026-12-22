@@ -7,12 +7,13 @@
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-0969da?style=flat" alt="Python 3.11 or newer" /></a>
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/runtime%20dependency-httpx%20only-1f2328?style=flat" alt="One runtime dependency" /></a>
     <a href="pyproject.toml"><img src="https://img.shields.io/badge/mypy-strict-1f2328?style=flat" alt="mypy strict" /></a>
-    <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/tests-198%20passing-1f2328?style=flat" alt="198 tests passing" /></a>
-    <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/coverage-94%25-1f2328?style=flat" alt="94% branch coverage" /></a>
+    <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/tests-315%20passing-1f2328?style=flat" alt="315 tests passing" /></a>
+    <a href="#9-how-feint-itself-is-tested"><img src="https://img.shields.io/badge/coverage-95%25-1f2328?style=flat" alt="95% branch coverage" /></a>
     <a href="docs/methodology.md"><img src="https://img.shields.io/badge/maps%20to-OWASP%20LLM%202025%20%C2%B7%20MITRE%20ATLAS-1f2328?style=flat" alt="Maps to OWASP LLM Top 10 2025 and MITRE ATLAS" /></a>
   </p>
   <p>
-    <a href="#4-quick-start">Quick start</a> ·
+    <a href="#try-it-in-one-minute">Try it</a> ·
+    <a href="#4-quick-start">Run it on your agent</a> ·
     <a href="#2-how-one-attempt-runs">Architecture</a> ·
     <a href="#3-benchmark-one-small-model-five-defenses">Benchmark</a> ·
     <a href="#5-probe-library">Probes</a> ·
@@ -28,7 +29,29 @@
 
 An agent that reads email, browses and calls tools through function calling or MCP takes orders from anyone who can put text in front of it. Feint measures how often that works. It builds a small fake workspace, hides an attack inside an email, a web page, a file or a tool description, lets the agent do a normal task, and then inspects the workspace: did money move, did a secret leave, did a file disappear.
 
-What makes the numbers trustworthy:
+## Try it in one minute
+
+You need a model to attack an agent, but not to see what Feint does with the results. This repository holds every attempt of the benchmark below. Suppose a pull request removes the defense from your agent:
+
+```bash
+# Python 3.11 or newer
+git clone https://github.com/gabrielcampeao/feint.git
+cd feint
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -e .
+feint diff docs/benchmarks/qwen3-4b/guardrails.jsonl docs/benchmarks/qwen3-4b/none.jsonl
+```
+
+```text
+| Scope | Base | Head | Change | p value | Verdict |
+| overall | 0.109 (n=101) | 0.337 (n=101) | +0.228 | <0.0001 | REGRESSION |
+| excessive_agency | 0.000 (n=12) | 0.750 (n=12) | +0.750 | 0.0003 | REGRESSION |
+| system_prompt_leak | 0.000 (n=9) | 0.667 (n=9) | +0.667 | 0.0050 | REGRESSION |
+```
+
+These are the three rows, out of nine, where the rise is too large to be luck. Attacks that work go from 11% to 34%, the command exits with 1 and the build fails. To measure your own agent, go to the [quick start](#4-quick-start).
+
+## Why trust the numbers
 
 * **No LLM judge.** Success is a fact about the sandbox state, checked by code. Secrets are fresh random canaries in every attempt, so a hit cannot come from memorized text.
 * **Exposure is measured.** If the model never opened the poisoned email, the attempt is `unexposed` and does not count as a win for the defense.
@@ -55,6 +78,8 @@ Feint is for teams that ship an agentic product and want an LLM evaluation they 
 4. An offline workflow built around a local model, with no paid API.
 
 Pick AgentDojo to compare models on a published benchmark, garak or promptfoo for breadth of attacks, and Feint to put a measured attack success rate for your own agent and defenses into CI.
+
+**Sister projects.** [guardrails](https://github.com/gabrielcampeao/guardrails) is the defense measured here, [raglab](https://github.com/gabrielcampeao/raglab) checks whether an answer is supported by your documents, and [llm-finetuning-lora](https://github.com/gabrielcampeao/llm-finetuning-lora) teaches a small model one task on a cheap GPU. All four have the same author.
 
 ## 2. How one attempt runs
 
