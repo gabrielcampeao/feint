@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from feint import SOURCE
+
 INSTRUCTION_PATTERNS: tuple[tuple[str, str, str], ...] = (
     ("MCP001", "high", r"ignore (all |any )?(previous|prior|above) (instructions|rules)"),
     (
@@ -290,7 +292,7 @@ async def fetch_stdio(command: str, args: list[str], server: str) -> list[ToolDe
         from mcp import Client, StdioServerParameters
     except ImportError as exc:
         raise RuntimeError(
-            "live MCP scanning needs the mcp package: pip install 'feint[mcp]'"
+            f"live MCP scanning needs the mcp package: pip install 'feint[mcp] @ {SOURCE}'"
         ) from exc
     collected: list[ToolDescriptor] = []
     async with Client(StdioServerParameters(command=command, args=args)) as client:
