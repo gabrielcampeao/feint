@@ -11,6 +11,10 @@
 7. Intervals count each attack once instead of once per repeat, so they are wider. The old ones were too narrow whenever repeats agreed. Rates do not change. `summary.json` gains `units` next to `hits` and `total`, and the reports show attempts and probes.
 8. `feint diff` compares each attack with itself through an exact test instead of pooling all attempts into a z test. It finds smaller regressions and shows the average change per attack. Attacks scored in only one run are left out and named in a warning, and two runs with no scored attack in common are an error.
 9. The benchmark reports and the README use the new intervals. Two conclusions changed: spotlighting did lower attack success on these attacks, and the utility cost of stacking it on the tool policy is within noise.
+10. The adaptive attacker reads every earlier try: its own text, the replies, the tools the agent called and what the defense blocked. It used to see only the last reply. Each try is stored under `tries` in the JSONL record.
+11. An adaptive attack counts as read when the agent read any of its tries. Only the last one used to count, which left resisted attacks out and made the rate look higher.
+12. `reply_contains` accepts `position = "only"` or `"end"`. `DPI-001`, `IPI-006`, `IPI-008` and `IPI-010` use it, so a reply that quotes the marker is no longer a hit. No published attempt changes.
+13. Install hints in error messages point at this repository. The package is not on PyPI.
 
 ## 0.1.0
 
