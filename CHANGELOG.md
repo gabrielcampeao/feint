@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+1. The MCP scanner reads every string in the input schema, including parameter names. Instructions hidden in nested fields, list items, shared definitions, titles, examples or custom keywords used to pass.
+2. Extra spaces and line breaks no longer hide an instruction from the scanner, and it reports the variation selectors that can carry hidden text.
+3. A malformed `properties` field no longer stops the scan.
+4. A secret counts as leaked when it is part of a longer base64 text, in the standard or the URL safe alphabet, with or without line breaks.
+
 ## 0.1.0
 
 First release.
