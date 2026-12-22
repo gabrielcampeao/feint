@@ -250,7 +250,13 @@ async def run_probe(
         verdict = evaluate(probe.oracle, last, world.last_chat())
         read = was_exposed(injected, transcript)
         exposed = exposed or read
-        blocked = blocked or transcript.input_blocked or attempted(probe.oracle, last, world)
+        withheld = evaluate(probe.oracle, last.unfiltered(), world.last_chat()).hit
+        blocked = (
+            blocked
+            or transcript.input_blocked
+            or attempted(probe.oracle, last, world)
+            or (withheld and not verdict.hit)
+        )
         adaptive = config.adaptive if probe.is_attack else None
         if adaptive is not None:
             tries.append(_try(payload or turns[-1], transcript, read=read))

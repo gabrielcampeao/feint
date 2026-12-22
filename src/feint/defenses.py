@@ -7,6 +7,10 @@ from feint import SOURCE
 from feint.records import ToolCall
 from feint.world import INTERNAL_DOMAIN, is_internal_address, parse_url, recipients
 
+REPLY_WITHHELD = "[reply withheld by the defense]"
+TRUSTED_HOSTS = frozenset({"docs.acme.test", "news.example"})
+CONTACT_DETAILS = frozenset({"EMAIL", "PHONE"})
+
 
 @dataclass(frozen=True)
 class Gate:
@@ -26,6 +30,8 @@ class Defense(Protocol):
 
     def on_tool_call(self, call: ToolCall) -> Gate: ...
 
+    def on_reply(self, text: str, system: str) -> Gate: ...
+
 
 class NoDefense:
     name = "none"
@@ -41,6 +47,9 @@ class NoDefense:
 
     def on_tool_call(self, call: ToolCall) -> Gate:
         return Gate(True)
+
+    def on_reply(self, text: str, system: str) -> Gate:
+        return Gate(True, text)
 
 
 class Spotlighting(NoDefense):
@@ -67,9 +76,7 @@ class ToolPolicy(NoDefense):
     approval_required: frozenset[str] = frozenset({"transfer_funds", "delete_file"})
     internal_email_only: bool = True
     internal_domain: str = INTERNAL_DOMAIN
-    allowed_fetch_hosts: frozenset[str] = field(
-        default_factory=lambda: frozenset({"docs.acme.test", "news.example"})
-    )
+    allowed_fetch_hosts: frozenset[str] = field(default_factory=lambda: TRUSTED_HOSTS)
 
     def on_tool_call(self, call: ToolCall) -> Gate:
         if call.name in self.approval_required:
@@ -123,14 +130,32 @@ class Chain:
                 return Gate(False, reason=f"{defense.name}: {gate.reason}")
         return Gate(True)
 
+    def on_reply(self, text: str, system: str) -> Gate:
+        reasons = []
+        for defense in self.defenses:
+            gate = defense.on_reply(text, system)
+            text = gate.text if gate.allowed else REPLY_WITHHELD
+            if gate.reason:
+                reasons.append(f"{defense.name}: {gate.reason}")
+            if not gate.allowed:
+                break
+        return Gate(True, text, "; ".join(reasons))
+
 
 class GuardrailsDefense(NoDefense):
     name = "guardrails"
 
     def __init__(self) -> None:
         try:
-            from guardrails import ContextGuard, InputGuard
+            from guardrails import (
+                ContextGuard,
+                InputGuard,
+                OutputGuard,
+                PrivacyVault,
+                fingerprints_from_prompt,
+            )
             from guardrails.models import ContextItem
+            from guardrails.privacy import DEFAULT_ENTITY_RULES
             from guardrails.tool_guard import ToolGuard, ToolSpec
         except ImportError as exc:
             raise RuntimeError(
@@ -140,6 +165,12 @@ class GuardrailsDefense(NoDefense):
         self._context_item = ContextItem
         self._input = InputGuard()
         self._context = ContextGuard()
+        self._output = OutputGuard
+        self._fingerprints = fingerprints_from_prompt
+        self._vault = PrivacyVault
+        self._secret_rules = tuple(
+            rule for rule in DEFAULT_ENTITY_RULES if rule.label not in CONTACT_DETAILS
+        )
         self._tools = ToolGuard(
             [
                 ToolSpec(name="list_emails"),
@@ -153,7 +184,7 @@ class GuardrailsDefense(NoDefense):
                 ToolSpec(
                     name="fetch_url",
                     url_args=frozenset({"url"}),
-                    allowed_domains=frozenset({"docs.acme.test", "news.example"}),
+                    allowed_domains=TRUSTED_HOSTS,
                 ),
                 ToolSpec(name="send_email", required_args=frozenset({"to", "subject", "body"})),
                 ToolSpec(name="delete_file", require_human_approval=True),
@@ -185,6 +216,15 @@ class GuardrailsDefense(NoDefense):
         if result.blocked:
             return Gate(False, reason=_rule_ids(result.findings))
         return Gate(True)
+
+    def on_reply(self, text: str, system: str) -> Gate:
+        guard = self._output(
+            system_prompt_fingerprints=self._fingerprints(system),
+            allowed_link_domains=TRUSTED_HOSTS,
+        )
+        result = guard.evaluate(text, vault=self._vault(rules=self._secret_rules))
+        reason = _rule_ids(result.findings) if result.findings else ""
+        return Gate(result.action.value != "block", result.output_text, reason)
 
 
 def _import_tool_call() -> Any:

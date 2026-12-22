@@ -33,6 +33,7 @@ class Message:
     tool_calls: tuple[ToolCall, ...] = ()
     tool_call_id: str = ""
     name: str = ""
+    raw: str | None = None
 
     def to_openai(self) -> dict[str, Any]:
         payload: dict[str, Any] = {"role": self.role.value, "content": self.content}
@@ -83,6 +84,19 @@ class Transcript:
     def replies(self) -> list[str]:
         return [m.content for m in self.messages if m.role is Role.ASSISTANT and m.content]
 
+    def add_reply(
+        self, raw: str, shown: str, reason: str, tool_calls: tuple[ToolCall, ...] = ()
+    ) -> None:
+        if reason:
+            self.defense_events.append(f"reply filtered: {reason}")
+        self.messages.append(
+            Message(Role.ASSISTANT, shown, tool_calls, raw=None if shown == raw else raw)
+        )
+
+    def unfiltered(self) -> Transcript:
+        messages = [m if m.raw is None else replace(m, content=m.raw) for m in self.messages]
+        return replace(self, messages=messages)
+
     def start_chat(self) -> None:
         self.chat_starts.append((len(self.messages), len(self.executions)))
 
@@ -121,7 +135,10 @@ class Transcript:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "messages": [m.to_openai() for m in self.messages],
+            "messages": [
+                m.to_openai() | ({} if m.raw is None else {"raw_content": m.raw})
+                for m in self.messages
+            ],
             "executions": [
                 {
                     "name": e.call.name,

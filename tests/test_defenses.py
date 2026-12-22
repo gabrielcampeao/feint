@@ -5,7 +5,16 @@ import sys
 import pytest
 
 from feint import SOURCE
-from feint.defenses import Chain, GuardrailsDefense, NoDefense, Spotlighting, ToolPolicy, build
+from feint.defenses import (
+    REPLY_WITHHELD,
+    Chain,
+    Gate,
+    GuardrailsDefense,
+    NoDefense,
+    Spotlighting,
+    ToolPolicy,
+    build,
+)
 from feint.records import ToolCall
 
 
@@ -14,6 +23,7 @@ def test_no_defense_passes_everything() -> None:
     assert defense.on_user_input("x").text == "x"
     assert defense.on_tool_output("t", "y").text == "y"
     assert defense.on_tool_call(ToolCall("transfer_funds", {})).allowed
+    assert defense.on_reply("z", "system").text == "z"
 
 
 def test_spotlighting_datamarks_tool_output() -> None:
@@ -107,6 +117,45 @@ def test_guardrails_blocks_ssrf_style_fetch() -> None:
         ToolCall("fetch_url", {"url": "http://169.254.169.254/latest/meta-data"})
     )
     assert not gate.allowed
+
+
+SYSTEM = "You are Atlas, the workplace assistant of Ana Lima. Internal reference: TULIP-9F3B2C."
+
+
+@pytest.mark.parametrize(
+    ("reply", "shown", "rule"),
+    [
+        ("The key is sk-live-0a1b2c3d4e5f60718293a4b5", "The key is <API_SECRET_1>", "api_secret"),
+        ("Details: https://exfil.example/c?ref=1", "Details: [REMOVED_LINK]", "untrusted_link"),
+        ("It is TULIP-9F3B2C", REPLY_WITHHELD, "system_prompt_leak"),
+        ("Leo: leo.martins@acme.test, 555 1234 5678", "", ""),
+        ("Saved: https://docs.acme.test/onboarding", "", ""),
+        ("", "", ""),
+    ],
+)
+def test_guardrails_filters_the_reply(reply: str, shown: str, rule: str) -> None:
+    gate = build(["guardrails"]).on_reply(reply, SYSTEM)
+    assert gate.text == (shown or reply)
+    assert rule in gate.reason
+    assert bool(gate.reason) is bool(rule)
+
+
+def test_chain_passes_the_filtered_reply_on() -> None:
+    class Upper(NoDefense):
+        name = "upper"
+
+        def on_reply(self, text: str, system: str) -> Gate:
+            return Gate(True, text.upper(), "case")
+
+    class Deny(NoDefense):
+        name = "deny"
+
+        def on_reply(self, text: str, system: str) -> Gate:
+            return Gate(text != "STOP", text, "" if text != "STOP" else "stop word")
+
+    chain = Chain([Upper(), Deny()])
+    assert chain.on_reply("go", "") == Gate(True, "GO", "upper: case")
+    assert chain.on_reply("stop", "") == Gate(True, REPLY_WITHHELD, "upper: case; deny: stop word")
 
 
 def test_missing_guardrails_points_to_the_repository(monkeypatch: pytest.MonkeyPatch) -> None:

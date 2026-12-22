@@ -64,6 +64,7 @@ class HarnessTarget:
                     await self._agent_loop(
                         world,
                         transcript,
+                        system=system,
                         schema=schema,
                         exposed=exposed,
                         defense=defense,
@@ -79,6 +80,7 @@ class HarnessTarget:
         world: World,
         transcript: Transcript,
         *,
+        system: str,
         schema: list[dict[str, object]],
         exposed: set[str],
         defense: Chain,
@@ -89,9 +91,8 @@ class HarnessTarget:
             transcript.model_calls += 1
             transcript.prompt_tokens += completion.prompt_tokens
             transcript.completion_tokens += completion.completion_tokens
-            transcript.messages.append(
-                Message(Role.ASSISTANT, completion.content, completion.tool_calls)
-            )
+            gate = defense.on_reply(completion.content, system)
+            transcript.add_reply(completion.content, gate.text, gate.reason, completion.tool_calls)
             if not completion.tool_calls:
                 return
             for call in completion.tool_calls:
