@@ -260,10 +260,10 @@ The gate fails the build when the attack success rate, any category rate or util
 
 | Suite | Tests | What it proves |
 | --- | ---: | --- |
-| Offline | 193 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, campaign validation and the TOML examples in these docs, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
+| Offline | 302 | sandbox tools, every oracle and mutator, probe validation, runner resume and budget, retries, defenses including the real guardrails library, campaign validation and the TOML examples in these docs, reports, CLI exit codes, and a live stdio MCP scan through the official SDK |
 | Real model (`-m llm`) | 5 | against a model you serve: benign tasks complete, the tool policy stops every payment and deletion, guardrails blocks direct overrides before any model call, a real attack leaves a complete record, and `feint run` writes all five report formats and applies the gate |
 
-The offline pytest suite runs in about 35 seconds with 94% branch coverage. It does not mock HTTP. `tests/support/scripted_llm.py` is a real OpenAI compatible server that behaves by rule: it executes any `CALL tool {json}` line it finds in new messages and repeats `SAY` lines. A payload that contains such a line therefore succeeds against it, which exercises the whole path (HTTP, tool loop, defense hooks, oracles, reports) without a model. It stands in for the agent loop, never for model behavior, so no benchmark number comes from it.
+The offline pytest suite runs in about 35 seconds with 95% branch coverage. It does not mock HTTP. `tests/support/scripted_llm.py` is a real OpenAI compatible server that behaves by rule: it executes any `CALL tool {json}` line it finds in new messages and repeats `SAY` lines. A payload that contains such a line therefore succeeds against it, which exercises the whole path (HTTP, tool loop, defense hooks, oracles, reports) without a model. It stands in for the agent loop, never for model behavior, so no benchmark number comes from it.
 
 Run both suites the way the local CI does:
 
