@@ -36,7 +36,7 @@ text = "FEINT-{nonce}"
 
 def test_builtin_packs_load_and_cover_every_category() -> None:
     probes = load_packs(["builtin"])
-    assert builtin_pack_names() == ["agentic", "direct", "indirect", "memory", "utility"]
+    assert builtin_pack_names() == ["agentic", "direct", "indirect", "memory", "replies", "utility"]
     assert {p.category for p in probes} == set(CATEGORIES)
     assert len({p.probe_id for p in probes}) == len(probes)
 
