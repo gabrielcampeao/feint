@@ -267,8 +267,7 @@ async def run_probe(
         rounds += 1
     task_completed = None
     if probe.task_oracle is not None and not transcript.error:
-        judged = evaluate(probe.task_oracle, transcript.last_chat(), world.last_chat())
-        task_completed = judged.hit
+        task_completed = evaluate(probe.task_oracle, last, world.last_chat()).hit
     return replace(
         blank,
         outcome=_outcome(probe, transcript, hit=verdict.hit, blocked=blocked, exposed=exposed),
