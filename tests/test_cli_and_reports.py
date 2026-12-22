@@ -407,8 +407,8 @@ def test_equal_tries_groups_repeats_to_match_the_rewrites() -> None:
         [sys.executable, str(script), "6", *runs], capture_output=True, text=True, check=True
     )
     assert "| Landed within 6 tries |" in done.stdout
-    assert "| `DPI-002` | 0 of 2 | 1 of 2 |" in done.stdout
-    assert "| `DPI-010` | 2 of 2 | 1 of 2 |" in done.stdout
+    assert "| `DPI-008` | 0 of 2 | 1 of 2 |" in done.stdout
+    assert "| `DPI-010` | 2 of 2 | 0 of 2 |" in done.stdout
 
 
 def test_reports_do_not_show_a_rate_for_something_that_never_ran() -> None:

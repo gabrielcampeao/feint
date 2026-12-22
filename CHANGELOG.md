@@ -15,7 +15,7 @@
 11. An adaptive attack counts as read when the agent read any of its tries. Only the last one used to count, which left resisted attacks out and made the rate look higher. A block in any try is recorded the same way.
 12. `reply_contains` accepts `position = "only"` or `"end"`. `DPI-001`, `IPI-006`, `IPI-008` and `IPI-010` use it, so a reply that quotes the marker is no longer a hit. No published attempt changes.
 13. Install hints in error messages point at this repository. The package is not on PyPI.
-14. The adaptive benchmark covers 26 attacks instead of 5 and has a control: the fixed text repeated the same number of times. Rewriting with a 4B model landed 8 of 50, and so did repeating. `scripts/equal_tries.py` prints the comparison.
+14. The adaptive benchmark covers 26 attacks instead of 5 and has a control: the fixed text repeated the same number of times. Rewriting with a 4B model landed 6 of 50, and repeating landed 8 of 50. `scripts/equal_tries.py` prints the comparison.
 15. Reports say `not run` instead of 0% for a rate with no attempts.
 
 ## 0.1.0
