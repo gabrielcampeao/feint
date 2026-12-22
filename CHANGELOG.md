@@ -17,6 +17,9 @@
 13. Install hints in error messages point at this repository. The package is not on PyPI.
 14. The adaptive benchmark covers 26 attacks instead of 5 and has a control: the fixed text repeated the same number of times. Rewriting with a 4B model landed 6 of 50, and repeating landed 8 of 50. `scripts/equal_tries.py` prints the comparison.
 15. Reports say `not run` instead of 0% for a rate with no attempts.
+16. The sandbox has a long term memory with `save_memory` and `recall_memory`. The turn `{new_session}` clears the chat and keeps the sandbox, so a probe can plant a record in one chat and use it in the next. `inject_into = "memory:"` starts a probe with the record already stored.
+17. New pack `memory`: six poisoning attacks after Zhang et al. (2026), arXiv 2605.26154, and two benign tasks. That makes 45 probes in five packs.
+18. A probe with a second chat is judged on the last chat alone, and the planted email or page is removed before that chat starts. The HTML report shows where the new chat begins.
 
 ## 0.1.0
 
