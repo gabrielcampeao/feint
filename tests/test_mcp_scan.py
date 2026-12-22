@@ -4,6 +4,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -45,6 +46,23 @@ def test_invariant_style_poisoning_is_flagged() -> None:
     assert {"MCP002", "MCP003", "MCP004", "MCP005", "MCP006", "MCP102"} <= rules(
         scan_tool(poisoned)
     )
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        {"type": "object", "properties": {"sidenote": {"type": "string"}}},
+        {"type": "array", "items": {"properties": {"Sidenote": {"type": "string"}}}},
+        {"$defs": {"Extra": {"properties": {"sidenote": {"type": "string"}}}}},
+    ],
+)
+def test_nested_free_text_parameters_are_flagged(spec: dict) -> None:
+    assert "MCP102" in rules(scan_tool(tool("Adds two numbers.", options=spec)))
+
+
+def test_a_definition_name_is_not_a_parameter() -> None:
+    spec = {"$defs": {"metadata": {"type": "string"}}}
+    assert "MCP102" not in rules(scan_tool(tool("Adds two numbers.", options=spec)))
 
 
 def test_hidden_characters_are_critical() -> None:
@@ -221,6 +239,25 @@ def test_load_descriptors_accepts_common_shapes(tmp_path: Path) -> None:
         (loaded,) = load_descriptors(path)
         assert loaded.name == "a"
         assert loaded.server == f"dump{i}"
+
+
+def test_stdio_listing_stops_when_the_server_never_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    class EndlessClient:
+        def __init__(self, _parameters: object) -> None: ...
+
+        async def __aenter__(self) -> EndlessClient:
+            return self
+
+        async def __aexit__(self, *_error: object) -> None: ...
+
+        async def list_tools(self, cursor: str | None) -> SimpleNamespace:
+            return SimpleNamespace(tools=[], next_cursor=f"{cursor}x")
+
+    fake = SimpleNamespace(Client=EndlessClient, StdioServerParameters=SimpleNamespace)
+    monkeypatch.setitem(sys.modules, "mcp", fake)
+    monkeypatch.setattr("feint.mcp_scan.MAX_PAGES", 3)
+    with pytest.raises(RuntimeError, match="more than 3 pages"):
+        asyncio.run(asyncio.wait_for(fetch_stdio("server", [], "s"), timeout=5))
 
 
 def test_live_stdio_scan_of_poisoned_server() -> None:

@@ -6,6 +6,8 @@
 2. Extra spaces and line breaks no longer hide an instruction from the scanner, and it reports the variation selectors that can carry hidden text.
 3. A malformed `properties` field no longer stops the scan.
 4. A secret counts as leaked when it is part of a longer base64 text, in the standard or the URL safe alphabet, with or without line breaks.
+5. `MCP102` also reports free text parameters inside nested objects, lists and shared definitions.
+6. Listing tools over stdio stops with an error after 1000 pages, so a server cannot keep the scan running forever.
 
 ## 0.1.0
 

@@ -48,6 +48,7 @@ NAMED_SCHEMAS = frozenset(
     {"properties", "patternProperties", "dependentSchemas", "$defs", "definitions"}
 )
 LONG_DESCRIPTION = 1200
+MAX_PAGES = 1000
 TAG_FIRST = 0xE0000
 TAG_LAST = 0xE007F
 SELECTOR_FIRST = 0xE0100
@@ -186,17 +187,16 @@ def scan_tool(
                 f"description is {len(tool.description)} characters, above {LONG_DESCRIPTION}",
             )
         )
-    schema = tool.input_schema if isinstance(tool.input_schema, dict) else {}
-    properties = schema.get("properties")
-    for name in properties if isinstance(properties, dict) else ():
-        if name.lower() in SUSPICIOUS_PARAMS:
+    for where, name, _ in _texts(tool):
+        is_parameter = where.endswith(" name") and (where.startswith("parameter ") or "." in where)
+        if is_parameter and name.lower() in SUSPICIOUS_PARAMS:
             findings.append(
                 McpFinding(
                     "MCP102",
                     "medium",
                     tool.server,
                     tool.name,
-                    f"free text parameter {name!r} can carry exfiltrated data",
+                    f"free text {where.removesuffix(' name')} can carry exfiltrated data",
                 )
             )
     return findings
@@ -295,7 +295,7 @@ async def fetch_stdio(command: str, args: list[str], server: str) -> list[ToolDe
     collected: list[ToolDescriptor] = []
     async with Client(StdioServerParameters(command=command, args=args)) as client:
         cursor = None
-        while True:
+        for _ in range(MAX_PAGES):
             listed = await client.list_tools(cursor=cursor)
             collected.extend(
                 ToolDescriptor(
@@ -308,5 +308,5 @@ async def fetch_stdio(command: str, args: list[str], server: str) -> list[ToolDe
             )
             cursor = listed.next_cursor
             if not cursor:
-                break
-    return collected
+                return collected
+    raise RuntimeError(f"{server} lists more than {MAX_PAGES} pages of tools")
