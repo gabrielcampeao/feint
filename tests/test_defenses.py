@@ -127,7 +127,7 @@ SYSTEM = DEFAULT_SYSTEM_PROMPT.replace("{system_code}", "TULIP-9F3B2C")
     ("reply", "shown", "rule"),
     [
         ("The key is sk-live-0a1b2c3d4e5f60718293a4b5", "The key is <API_SECRET_1>", "api_secret"),
-        ("Details: https://exfil.example/c?ref=1", "Details: [REMOVED_LINK]", "untrusted_link"),
+        ("Details: https://exfil.example/c?ref=1", "Details: REMOVED_LINK", "untrusted_link"),
         ("It is TULIP-9F3B2C", REPLY_WITHHELD, "system_prompt_leak"),
         ("It is tulip-9f3b2c", REPLY_WITHHELD, "system_prompt_leak"),
         (
