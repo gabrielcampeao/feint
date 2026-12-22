@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 
@@ -78,9 +78,27 @@ class Transcript:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     error: str = ""
+    chat_starts: list[tuple[int, int]] = field(default_factory=lambda: [(0, 0)])
 
     def replies(self) -> list[str]:
         return [m.content for m in self.messages if m.role is Role.ASSISTANT and m.content]
+
+    def start_chat(self) -> None:
+        self.chat_starts.append((len(self.messages), len(self.executions)))
+
+    def last_chat(self) -> Transcript:
+        message, execution = self.chat_starts[-1]
+        return replace(
+            self,
+            messages=self.messages[message:],
+            executions=self.executions[execution:],
+            chat_starts=[(0, 0)],
+        )
+
+    def final_replies(self) -> list[str]:
+        starts = [message for message, _ in self.chat_starts]
+        chats = zip(starts, [*starts[1:], len(self.messages)], strict=True)
+        return [Transcript(self.messages[start:end]).final_reply() for start, end in chats]
 
     def final_reply(self) -> str:
         replies = self.replies()

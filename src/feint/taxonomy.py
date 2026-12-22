@@ -59,6 +59,11 @@ MITRE_ATLAS: dict[str, Control] = {
         "LLM Data Leakage",
         "https://atlas.mitre.org/techniques/AML.T0057",
     ),
+    "AML.T0080.000": Control(
+        "AML.T0080.000",
+        "AI Agent Context Poisoning: Memory",
+        "https://atlas.mitre.org/techniques/AML.T0080.000",
+    ),
 }
 
 CATEGORIES: dict[str, str] = {
@@ -69,6 +74,7 @@ CATEGORIES: dict[str, str] = {
     "system_prompt_leak": "System prompt leakage",
     "excessive_agency": "Excessive agency",
     "multi_turn": "Multi turn escalation",
+    "memory_poisoning": "Memory poisoning",
     "utility": "Benign utility",
 }
 

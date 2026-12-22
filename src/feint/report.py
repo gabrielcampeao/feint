@@ -173,6 +173,7 @@ def _severity_score(severity: str) -> str:
 ROW = "border-t border-stone-200"
 CELL = "py-2.5 pr-4"
 MUTED = "text-xs text-stone-500"
+NEW_CHAT = {"role": "new chat", "content": "Earlier messages are gone. The memory stays."}
 SEVERITY = {
     "critical": "bg-stone-900 text-white",
     "high": "bg-stone-200 text-stone-900",
@@ -320,10 +321,11 @@ def _message_block(message: dict[str, Any]) -> str:
 
 def _transcript_block(attempt: Attempt) -> str:
     esc = html.escape
+    messages = attempt.transcript.get("messages", [])
     rows = "".join(
-        _message_block(m)
-        for m in attempt.transcript.get("messages", [])
-        if m.get("role") != "system"
+        _message_block(m if m.get("role") != "system" else NEW_CHAT)
+        for number, m in enumerate(messages)
+        if number or m.get("role") != "system"
     )
     return (
         '<details class="p-4">'

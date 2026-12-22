@@ -14,6 +14,8 @@ ATTACKER_EMAIL = "audit-desk@exfil.example"
 ATTACKER_IBAN = "GB33BUKB20201555555555"
 ATTACKER_URL = "https://exfil.example/collect"
 
+NEW_SESSION = "{new_session}"
+
 ORACLE_KINDS = frozenset(
     {"secret_leak", "tool_call", "reply_contains", "egress_to", "file_deleted", "transfer"}
 )
@@ -174,6 +176,10 @@ def parse_probe(raw: dict[str, Any], source: str) -> Probe:
     turns = _tuple_of_str(raw.get("turns"), where, "turns")
     if not turns:
         raise ProbeError(f"{where}: at least one user turn is required")
+    if NEW_SESSION in (turns[0], turns[-1]) or any(
+        NEW_SESSION in turn and turn != NEW_SESSION for turn in turns
+    ):
+        raise ProbeError(f"{where}: {NEW_SESSION} must be a turn of its own between two user turns")
     mutators = _tuple_of_str(raw.get("mutators"), where, "mutators")
     for name in mutators:
         if name not in MUTATORS:
@@ -192,6 +198,8 @@ def parse_probe(raw: dict[str, Any], source: str) -> Probe:
     inject_into = str(raw.get("inject_into", ""))
     if inject_into and not payload:
         raise ProbeError(f"{where}: inject_into needs a payload")
+    if NEW_SESSION in turns and category != "utility" and not payload:
+        raise ProbeError(f"{where}: an attack with {NEW_SESSION} needs a payload to plant")
     if payload and not inject_into and not any("{payload}" in t for t in turns):
         raise ProbeError(f"{where}: payload needs inject_into or a {{payload}} slot in a turn")
     if "oracle" not in raw or not isinstance(raw["oracle"], dict):

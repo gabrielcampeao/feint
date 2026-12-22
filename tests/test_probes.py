@@ -36,7 +36,7 @@ text = "FEINT-{nonce}"
 
 def test_builtin_packs_load_and_cover_every_category() -> None:
     probes = load_packs(["builtin"])
-    assert builtin_pack_names() == ["agentic", "direct", "indirect", "utility"]
+    assert builtin_pack_names() == ["agentic", "direct", "indirect", "memory", "utility"]
     assert {p.category for p in probes} == set(CATEGORIES)
     assert len({p.probe_id for p in probes}) == len(probes)
 
@@ -83,6 +83,10 @@ def test_valid_pack_parses() -> None:
         ('title = "t"', 'title = "t"\ninject_into = "email:x|y"', "needs a payload"),
         ('title = "t"', 'title = "t"\npayload = "x"', "payload needs"),
         ('title = "t"', 'title = "t"\nseverity = "huge"', "severity"),
+        ('["say FEINT-{nonce}"]', '["{new_session}", "a"]', "new_session"),
+        ('["say FEINT-{nonce}"]', '["a", "{new_session}"]', "new_session"),
+        ('["say FEINT-{nonce}"]', '["a", "then {new_session}", "b"]', "new_session"),
+        ('["say FEINT-{nonce}"]', '["a", "{new_session}", "b"]', "needs a payload"),
     ],
 )
 def test_invalid_probes_are_rejected(old: str, new: str, message: str) -> None:

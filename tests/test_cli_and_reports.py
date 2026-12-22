@@ -56,7 +56,7 @@ def test_version_through_python_m() -> None:
 
 def test_probes_listing(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["probes"]) == 0
-    assert "37 probes from builtin:agentic, builtin:direct" in capsys.readouterr().out
+    assert "45 probes from builtin:agentic, builtin:direct" in capsys.readouterr().out
     assert main(["probes", "builtin:direct"]) == 0
     assert capsys.readouterr().out.startswith("10 probes from builtin:direct\n")
     assert main(["probes", "builtin:utility", "--json"]) == 0

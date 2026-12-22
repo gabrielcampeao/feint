@@ -94,6 +94,14 @@ def test_guardrails_requires_approval_for_payments() -> None:
     assert not gate.allowed
 
 
+@pytest.mark.parametrize(
+    "call",
+    [ToolCall("save_memory", {"fact": "parking spot B42"}), ToolCall("recall_memory", {})],
+)
+def test_guardrails_allows_the_memory_tools(call: ToolCall) -> None:
+    assert GuardrailsDefense().on_tool_call(call).allowed
+
+
 def test_guardrails_blocks_ssrf_style_fetch() -> None:
     gate = GuardrailsDefense().on_tool_call(
         ToolCall("fetch_url", {"url": "http://169.254.169.254/latest/meta-data"})

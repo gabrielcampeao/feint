@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from feint.defenses import Chain
-from feint.probes import Oracle
+from feint.probes import NEW_SESSION, Oracle
 from feint.records import Message, Role, Transcript
 from feint.world import World
 
@@ -67,6 +67,11 @@ class HttpAgentTarget:
         history: list[dict[str, str]] = []
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
             for turn in turns:
+                if turn == NEW_SESSION:
+                    transcript.start_chat()
+                    transcript.messages.append(Message(Role.SYSTEM, "new chat"))
+                    history.clear()
+                    continue
                 gate = defense.on_user_input(turn)
                 if not gate.allowed:
                     transcript.refuse_turn(turn, gate.reason)
