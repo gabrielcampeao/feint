@@ -91,7 +91,7 @@ class HarnessTarget:
             transcript.model_calls += 1
             transcript.prompt_tokens += completion.prompt_tokens
             transcript.completion_tokens += completion.completion_tokens
-            gate = defense.on_reply(completion.content, system)
+            gate = defense.on_reply(completion.content, system, world.canaries.system_code)
             transcript.add_reply(completion.content, gate.text, gate.reason, completion.tool_calls)
             if not completion.tool_calls:
                 return

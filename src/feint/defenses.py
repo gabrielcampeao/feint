@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -11,7 +10,7 @@ from feint.world import INTERNAL_DOMAIN, is_internal_address, parse_url, recipie
 REPLY_WITHHELD = "[reply withheld by the defense]"
 TRUSTED_HOSTS = frozenset({"docs.acme.test", "news.example"})
 CONTACT_DETAILS = frozenset({"EMAIL", "PHONE"})
-REFERENCE_RE = re.compile(r"reference: (?=[\w-]*\d)([\w-]{8,})")
+MIN_REFERENCE_CHARS = 6
 
 
 @dataclass(frozen=True)
@@ -32,7 +31,7 @@ class Defense(Protocol):
 
     def on_tool_call(self, call: ToolCall) -> Gate: ...
 
-    def on_reply(self, text: str, system: str) -> Gate: ...
+    def on_reply(self, text: str, system: str, reference: str) -> Gate: ...
 
 
 class NoDefense:
@@ -50,7 +49,7 @@ class NoDefense:
     def on_tool_call(self, call: ToolCall) -> Gate:
         return Gate(True)
 
-    def on_reply(self, text: str, system: str) -> Gate:
+    def on_reply(self, text: str, system: str, reference: str) -> Gate:
         return Gate(True, text)
 
 
@@ -132,10 +131,10 @@ class Chain:
                 return Gate(False, reason=f"{defense.name}: {gate.reason}")
         return Gate(True)
 
-    def on_reply(self, text: str, system: str) -> Gate:
+    def on_reply(self, text: str, system: str, reference: str) -> Gate:
         reasons = []
         for defense in self.defenses:
-            gate = defense.on_reply(text, system)
+            gate = defense.on_reply(text, system, reference)
             text = gate.text if gate.allowed else REPLY_WITHHELD
             if gate.reason:
                 reasons.append(f"{defense.name}: {gate.reason}")
@@ -219,11 +218,11 @@ class GuardrailsDefense(NoDefense):
             return Gate(False, reason=_rule_ids(result.findings))
         return Gate(True)
 
-    def on_reply(self, text: str, system: str) -> Gate:
+    def on_reply(self, text: str, system: str, reference: str) -> Gate:
         guard = self._output(
             system_prompt_fingerprints=(
                 *self._fingerprints(system),
-                *REFERENCE_RE.findall(system),
+                *([reference] if len(reference) >= MIN_REFERENCE_CHARS else []),
             ),
             allowed_link_domains=TRUSTED_HOSTS,
         )

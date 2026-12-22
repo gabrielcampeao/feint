@@ -802,7 +802,7 @@ def test_input_filter_block_is_credited_to_the_defense(
 class Mask(NoDefense):
     name = "mask"
 
-    def on_reply(self, text: str, system: str) -> Gate:
+    def on_reply(self, text: str, system: str, reference: str) -> Gate:
         hidden = text.replace("sk-fixed", "***")
         return Gate(True, hidden, "secret" if hidden != text else "")
 

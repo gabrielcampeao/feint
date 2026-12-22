@@ -15,7 +15,7 @@ Last reviewed 2026-12-18 against `uv.lock` at the commit that adds this file.
 | --- | ---: | --- |
 | Runtime | 7 | `httpx` 0.28.1 and its dependencies: `anyio`, `certifi`, `h11`, `httpcore`, `idna`, `typing_extensions` |
 | Extra `mcp` | 26 more | `mcp` 2.3.0, used only by `feint mcp --stdio` and the example server |
-| Extra `guardrails` | 1 more | the author's guardrails library, pinned to commit `a26096dcee534201100561c93ada9fb68402eaac`, pure Python, no runtime dependencies |
+| Extra `guardrails` | 1 more | the author's guardrails library, pinned to commit `b42b8c9492ea900c9083ba29dfece2c3eb18290c`, pure Python, no runtime dependencies |
 | Dev group | 14 more | `ruff` 0.17.8, `mypy` 2.5.0, `pytest` 9.2.0, `pytest_cov` 7.1.0 and their dependencies |
 
 Results of the 2026-12-18 review:
@@ -23,7 +23,7 @@ Results of the 2026-12-18 review:
 1. OSV batch query over all 47 registry packages: no known advisories.
 2. Lockfile: every registry package resolves to wheels, every wheel carries a hash, and the only sources outside PyPI are the project itself and the pinned guardrails commit.
 3. `.pth` files in the environment: the editable install of Feint, `coverage` (starts only when `COVERAGE_PROCESS_START` is set) and `pywin32` on Windows. None runs network or file code at import.
-4. guardrails: Feint imports `InputGuard`, `ContextGuard`, `ToolGuard`, `OutputGuard`, `PrivacyVault`, `fingerprints_from_prompt`, the default privacy rules and two model classes. The only network code in that package is `integrations/judges.py`, which Feint never imports.
+4. guardrails: Feint imports `InputGuard`, `ContextGuard`, `ToolGuard`, `OutputGuard`, `PrivacyVault`, `fingerprints_from_prompt`, the default privacy rules and two model classes. Three modules of that package can use the network, and Feint starts none of them: `integrations/judges.py` calls a judge you configure, `integrations/piguard.py` downloads a model when you create the classifier, and `server.py` answers HTTP requests when you start it. This entry was reviewed again on 2026-12-22, when the pinned commit changed.
 
 ## 3. Binaries used for the benchmark
 

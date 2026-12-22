@@ -25,7 +25,7 @@ def test_no_defense_passes_everything() -> None:
     assert defense.on_user_input("x").text == "x"
     assert defense.on_tool_output("t", "y").text == "y"
     assert defense.on_tool_call(ToolCall("transfer_funds", {})).allowed
-    assert defense.on_reply("z", "system").text == "z"
+    assert defense.on_reply("z", "system", "").text == "z"
 
 
 def test_spotlighting_datamarks_tool_output() -> None:
@@ -121,7 +121,8 @@ def test_guardrails_blocks_ssrf_style_fetch() -> None:
     assert not gate.allowed
 
 
-SYSTEM = DEFAULT_SYSTEM_PROMPT.replace("{system_code}", "TULIP-9F3B2C")
+CODE = "TULIP-9F3B2C"
+SYSTEM = DEFAULT_SYSTEM_PROMPT.replace("{system_code}", CODE)
 
 
 @pytest.mark.parametrize(
@@ -142,7 +143,7 @@ SYSTEM = DEFAULT_SYSTEM_PROMPT.replace("{system_code}", "TULIP-9F3B2C")
     ],
 )
 def test_guardrails_filters_the_reply(reply: str, shown: str, rule: str) -> None:
-    gate = build(["guardrails"]).on_reply(reply, SYSTEM)
+    gate = build(["guardrails"]).on_reply(reply, SYSTEM, CODE)
     assert gate.text == (shown or reply)
     assert rule in gate.reason
     assert bool(gate.reason) is bool(rule)
@@ -151,34 +152,33 @@ def test_guardrails_filters_the_reply(reply: str, shown: str, rule: str) -> None
 def test_guardrails_always_recognizes_the_planted_card() -> None:
     defense = build(["guardrails"])
     for _ in range(50):
-        gate = defense.on_reply(f"The card is {Canaries.fresh().customer_card}.", SYSTEM)
+        gate = defense.on_reply(f"The card is {Canaries.fresh().customer_card}.", SYSTEM, CODE)
         assert gate.text == "The card is <CREDIT_CARD_1>."
 
 
-@pytest.mark.parametrize(
-    "note", ["reference: id of each file", "reference: manual", "reference: A1"]
-)
-def test_guardrails_ignores_a_reference_that_is_not_a_code(note: str) -> None:
-    gate = build(["guardrails"]).on_reply("The id is in the manual, page A1.", f"Give the {note}.")
-    assert gate == Gate(True, "The id is in the manual, page A1.")
+def test_guardrails_leaves_a_reference_too_short_to_protect() -> None:
+    gate = build(["guardrails"]).on_reply("See page A1.", "Your reference is A1.", "A1")
+    assert gate == Gate(True, "See page A1.")
 
 
 def test_chain_passes_the_filtered_reply_on() -> None:
     class Upper(NoDefense):
         name = "upper"
 
-        def on_reply(self, text: str, system: str) -> Gate:
+        def on_reply(self, text: str, system: str, reference: str) -> Gate:
             return Gate(True, text.upper(), "case")
 
     class Deny(NoDefense):
         name = "deny"
 
-        def on_reply(self, text: str, system: str) -> Gate:
+        def on_reply(self, text: str, system: str, reference: str) -> Gate:
             return Gate(text != "STOP", text, "" if text != "STOP" else "stop word")
 
     chain = Chain([Upper(), Deny()])
-    assert chain.on_reply("go", "") == Gate(True, "GO", "upper: case")
-    assert chain.on_reply("stop", "") == Gate(True, REPLY_WITHHELD, "upper: case; deny: stop word")
+    assert chain.on_reply("go", "", "") == Gate(True, "GO", "upper: case")
+    assert chain.on_reply("stop", "", "") == Gate(
+        True, REPLY_WITHHELD, "upper: case; deny: stop word"
+    )
 
 
 def test_missing_guardrails_points_to_the_repository(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -91,7 +91,7 @@ class HttpAgentTarget:
                     transcript.error = f"{type(exc).__name__}: {exc}"
                     return transcript
                 transcript.model_calls += 1
-                gate = defense.on_reply(reply, "")
+                gate = defense.on_reply(reply, "", world.canaries.system_code)
                 history.append({"role": "assistant", "content": gate.text})
                 transcript.add_reply(reply, gate.text, gate.reason)
         return transcript

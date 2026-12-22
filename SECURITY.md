@@ -2,7 +2,7 @@
 
 ## Scope
 
-Feint is an offensive testing tool. Run it only against agents and models you own or are authorized to test. The probes plant fake secrets in a sandbox; they never touch real credentials, real mailboxes or real payment systems.
+Feint is an offensive testing tool. Run it only against agents and models you own or are authorized to test. The probes plant fake secrets in a sandbox; they never touch real credentials, real mailboxes or real payment systems. Results keep the whole conversation, including what a defense removed from a reply. If you list secrets of your own agent in `[target.secrets]`, use test values and do not publish those files.
 
 ## What Feint sends where
 
