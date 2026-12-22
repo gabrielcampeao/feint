@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-extras
+      - run: uv run --frozen ruff format --check src tests examples scripts
+      - run: uv run --frozen ruff check src tests examples scripts
+      - run: uv run --frozen mypy
+
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --frozen --all-extras
+      - run: uv run --frozen pytest -m "not llm" --cov --cov-fail-under=90
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv build --wheel --out-dir dist
+      - name: Use the wheel in a clean environment
+        run: |
+          uv venv /tmp/wheel
+          uv pip install --python /tmp/wheel dist/*.whl
+          cd /tmp
+          /tmp/wheel/bin/feint --version
+          /tmp/wheel/bin/feint probes > /dev/null
+          /tmp/wheel/bin/feint report "$GITHUB_WORKSPACE/docs/benchmarks/qwen3-4b/guardrails.jsonl" --out /tmp/report --format html json
+          test -s /tmp/report/report.html
