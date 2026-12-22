@@ -76,7 +76,7 @@ After each failed try, the attacker model reads the goal and every earlier try: 
 
 Three things to keep in mind when reading an adaptive rate:
 
-1. An attack with five rewrites has six chances, so its rate is not comparable with a single try. Compare it with the same attacks repeated the same number of times.
+1. An attack with five rewrites has six chances, so its rate is not comparable with a single try. Compare it with the same attacks repeated the same number of times, as `scripts/equal_tries.py` does. In the README experiment the two were equal, and without that comparison the adaptive attacker would have looked better than it is.
 2. The result depends on the attacker model. A miss says that this attacker, with this budget, found nothing.
 3. An attack counts as read when the agent read at least one of its tries.
 

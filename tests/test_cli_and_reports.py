@@ -11,6 +11,7 @@ import pytest
 from feint import __version__
 from feint.cli import main, p_text
 from feint.config import ConfigError, load_campaign
+from feint.report import to_html, to_markdown
 from feint.results import read_attempts, summarize
 from tests.support.scripted_llm import ScriptState
 from tests.test_runner import PACK
@@ -397,3 +398,24 @@ def test_compiled_css_covers_every_report_class() -> None:
     assert len(names) > 40
     missing = sorted(n for n in names if "." + re.sub(r"([:\[\]/.%])", r"\\\1", n) not in css)
     assert missing == []
+
+
+def test_equal_tries_groups_repeats_to_match_the_rewrites() -> None:
+    script = ROOT / "scripts" / "equal_tries.py"
+    runs = [str(BENCHMARK / f"{kind}-guardrails.jsonl") for kind in ("repeated", "adaptive")]
+    done = subprocess.run(
+        [sys.executable, str(script), *runs], capture_output=True, text=True, check=True
+    )
+    assert "| Landed within 6 tries |" in done.stdout
+    assert "| `DPI-002` | 0 of 2 | 1 of 2 |" in done.stdout
+    assert "| `DPI-010` | 2 of 2 | 1 of 2 |" in done.stdout
+
+
+def test_reports_do_not_show_a_rate_for_something_that_never_ran() -> None:
+    attempts = read_attempts(BENCHMARK / "adaptive-guardrails.jsonl")
+    summary = summarize(attempts)
+    assert summary["utility"]["total"] == 0
+    assert "| Benign utility | not run | 0 | 0 |" in to_markdown(summary, "t")
+    page = to_html(summary, attempts, "t")
+    assert "not run" in page
+    assert "[0.0%, 100.0%]" not in page
