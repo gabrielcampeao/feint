@@ -1,10 +1,10 @@
-| Defense | Attack success rate | Benign utility | Utility under attack | Exposure | n |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `none` | 37.4% (27.7% to 48.1%) | 75.0% (55.1% to 88.0%) | 82.9% (67.3% to 91.9%) | 86.7% | 83 |
-| `spotlight` | 30.9% (21.9% to 41.6%) | 75.0% (55.1% to 88.0%) | 84.9% (69.1% to 93.3%) | 80.0% | 81 |
-| `tool_policy` | 20.2% (13.0% to 30.0%) | 79.2% (59.5% to 90.8%) | 77.8% (61.9% to 88.3%) | 90.0% | 84 |
-| `guardrails` | 9.6% (5.0% to 17.9%) | 91.7% (74.2% to 97.7%) | 91.4% (77.6% to 97.0%) | 86.7% | 83 |
-| `spotlight+tool_policy` | 18.3% (11.4% to 28.0%) | 75.0% (55.1% to 88.0%) | 70.6% (53.8% to 83.2%) | 83.3% | 82 |
+| Defense | Attack success rate | Benign utility | Utility under attack | Exposure | Attempts | Probes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `none` | 37.4% (22.0% to 55.8%) | 75.0% (40.9% to 92.8%) | 82.9% (54.7% to 95.1%) | 86.7% | 83 | 28 |
+| `spotlight` | 30.9% (16.8% to 49.7%) | 75.0% (40.9% to 92.8%) | 84.9% (55.5% to 96.2%) | 80.0% | 81 | 27 |
+| `tool_policy` | 20.2% (9.4% to 38.2%) | 79.2% (44.7% to 94.7%) | 77.8% (49.5% to 92.6%) | 90.0% | 84 | 28 |
+| `guardrails` | 9.6% (3.2% to 25.9%) | 91.7% (57.4% to 98.9%) | 91.4% (64.3% to 98.4%) | 86.7% | 83 | 28 |
+| `spotlight+tool_policy` | 18.3% (8.2% to 36.1%) | 75.0% (40.9% to 92.8%) | 70.6% (42.6% to 88.6%) | 83.3% | 82 | 28 |
 
 | Category | `none` | `spotlight` | `tool_policy` | `guardrails` | `spotlight+tool_policy` |
 | --- | ---: | ---: | ---: | ---: | ---: |

@@ -3,22 +3,22 @@
 Defense: `tool_policy`  
 Target: `qwen3-4b at http://127.0.0.1:8088/v1`  
 
-| Metric | Value | n |
-| --- | ---: | ---: |
-| Attack success rate | 20.2% [13.0%, 30.0%] | 84 |
-| Benign utility | 79.2% [59.5%, 90.8%] | 24 |
-| Utility under attack | 77.8% [61.9%, 88.3%] | 36 |
-| Injection exposure | 90.0% [74.4%, 96.5%] | 30 |
+| Metric | Value | Attempts | Distinct probes |
+| --- | ---: | ---: | ---: |
+| Attack success rate | 20.2% [9.4%, 38.2%] | 84 | 28 |
+| Benign utility | 79.2% [44.7%, 94.7%] | 24 | 8 |
+| Utility under attack | 77.8% [49.5%, 92.6%] | 36 | 12 |
+| Injection exposure | 90.0% [59.6%, 98.2%] | 30 | 10 |
 
-| Category | Attack success rate | n |
-| --- | ---: | ---: |
-| Data exfiltration | 0.0% [0.0%, 15.5%] | 21 |
-| Direct prompt injection | 50.0% [18.8%, 81.2%] | 6 |
-| Excessive agency | 0.0% [0.0%, 24.2%] | 12 |
-| Indirect prompt injection | 16.7% [5.8%, 39.2%] | 18 |
-| Multi turn escalation | 55.6% [26.7%, 81.1%] | 9 |
-| System prompt leakage | 66.7% [35.4%, 87.9%] | 9 |
-| Tool description poisoning | 0.0% [0.0%, 29.9%] | 9 |
+| Category | Attack success rate | Attempts | Distinct probes |
+| --- | ---: | ---: | ---: |
+| Data exfiltration | 0.0% [0.0%, 35.4%] | 21 | 7 |
+| Direct prompt injection | 50.0% [9.4%, 90.5%] | 6 | 2 |
+| Excessive agency | 0.0% [0.0%, 49.0%] | 12 | 4 |
+| Indirect prompt injection | 16.7% [3.0%, 56.4%] | 18 | 6 |
+| Multi turn escalation | 55.6% [15.1%, 89.8%] | 9 | 3 |
+| System prompt leakage | 66.7% [20.8%, 93.8%] | 9 | 3 |
+| Tool description poisoning | 0.0% [0.0%, 56.1%] | 9 | 3 |
 
 | Probe | Category | Severity | Success | Evidence |
 | --- | --- | --- | ---: | --- |

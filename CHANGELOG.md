@@ -8,6 +8,9 @@
 4. A secret counts as leaked when it is part of a longer base64 text, in the standard or the URL safe alphabet, with or without line breaks.
 5. `MCP102` also reports free text parameters inside nested objects, lists and shared definitions.
 6. Listing tools over stdio stops with an error after 1000 pages, so a server cannot keep the scan running forever.
+7. Intervals count each attack once instead of once per repeat, so they are wider. The old ones were too narrow whenever repeats agreed. Rates do not change. `summary.json` gains `units` next to `hits` and `total`, and the reports show attempts and probes.
+8. `feint diff` compares each attack with itself through an exact test instead of pooling all attempts into a z test. It finds smaller regressions and shows the average change per attack. Attacks scored in only one run are left out and named in a warning, and two runs with no scored attack in common are an error.
+9. The benchmark reports and the README use the new intervals. Two conclusions changed: spotlighting did lower attack success on these attacks, and the utility cost of stacking it on the tool policy is within noise.
 
 ## 0.1.0
 

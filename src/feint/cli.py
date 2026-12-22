@@ -103,28 +103,30 @@ def cmd_report(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def p_text(p_value: float) -> str:
+    return f"{p_value:.4f}" if p_value >= 0.0001 else "<0.0001"
+
+
 def cmd_diff(args: argparse.Namespace) -> int:
-    base_attempts = read_attempts(Path(args.base))
-    head_attempts = read_attempts(Path(args.head))
-    base_ids = {a.probe_id for a in base_attempts}
-    head_ids = {a.probe_id for a in head_attempts}
+    base = summarize(read_attempts(Path(args.base)))
+    head = summarize(read_attempts(Path(args.head)))
+    base_ids = {probe["probe_id"] for probe in base["probes"]}
+    head_ids = {probe["probe_id"] for probe in head["probes"]}
     for side, ids in (("base", base_ids - head_ids), ("head", head_ids - base_ids)):
         if ids:
             print(
-                f"feint: warning: probes only in {side}: {', '.join(sorted(ids))}; "
-                "rates cover different probe sets",
+                f"feint: warning: attacks scored only in {side}: {', '.join(sorted(ids))}; "
+                "left out of the comparison",
                 file=sys.stderr,
             )
-    base = summarize(base_attempts)
-    head = summarize(head_attempts)
     deltas = diff(base, head, tolerance=args.tolerance, alpha=args.alpha)
-    print("| Scope | Base | Head | p value | Verdict |")
-    print("| --- | ---: | ---: | ---: | --- |")
+    print("| Scope | Base | Head | Change | p value | Verdict |")
+    print("| --- | ---: | ---: | ---: | ---: | --- |")
     for d in deltas:
         verdict = "REGRESSION" if d.regression else "ok"
         print(
             f"| {d.scope} | {d.base_rate:.3f} (n={d.base_total}) | {d.head_rate:.3f} "
-            f"(n={d.head_total}) | {d.p_value:.4f} | {verdict} |"
+            f"(n={d.head_total}) | {d.change:+.3f} | {p_text(d.p_value)} | {verdict} |"
         )
     return EXIT_GATE if any(d.regression for d in deltas) else EXIT_OK
 
@@ -271,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--alpha",
         type=_probability,
         default=0.05,
-        help="significance level of the two proportion test (default 0.05)",
+        help="significance level of the exact test (default 0.05)",
     )
     compare.set_defaults(func=cmd_diff)
 

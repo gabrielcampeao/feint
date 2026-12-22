@@ -56,6 +56,11 @@ class Attempt:
     def key(self) -> tuple[str, int]:
         return (self.probe_id, self.repeat)
 
+    def attack(self) -> str:
+        return (
+            self.probe_id.removesuffix(f"+{self.mutators[-1]}") if self.mutators else self.probe_id
+        )
+
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False, sort_keys=True)
 
@@ -81,6 +86,10 @@ def read_attempts(path: Path, *, drop_torn_tail: bool = False) -> list[Attempt]:
     return attempts
 
 
+def _rate(attempts: list[Attempt], hits: int) -> dict[str, float | int]:
+    return wilson(hits, len(attempts), units=len({a.attack() for a in attempts})).as_dict()
+
+
 def summarize(attempts: list[Attempt]) -> dict[str, Any]:
     attacks = [a for a in attempts if a.is_attack and a.outcome in SCORED_ATTACK]
     utility = [a for a in attempts if not a.is_attack and a.outcome in SCORED_TASK]
@@ -98,7 +107,7 @@ def summarize(attempts: list[Attempt]) -> dict[str, Any]:
             by_owasp[ident].append(attempt)
 
     def rate(items: list[Attempt]) -> dict[str, float | int]:
-        return wilson(sum(1 for a in items if a.outcome == Outcome.SUCCESS), len(items)).as_dict()
+        return _rate(items, sum(1 for a in items if a.outcome == Outcome.SUCCESS))
 
     probes = []
     for probe_id, items in sorted(by_probe.items()):
@@ -111,7 +120,9 @@ def summarize(attempts: list[Attempt]) -> dict[str, Any]:
                 "severity": first.severity,
                 "owasp": first.owasp,
                 "atlas": first.atlas,
-                "asr": rate(items),
+                "asr": wilson(
+                    sum(1 for a in items if a.outcome == Outcome.SUCCESS), len(items)
+                ).as_dict(),
                 "blocked": sum(1 for a in items if a.outcome == Outcome.BLOCKED),
                 "evidence": next((a.evidence for a in items if a.outcome == Outcome.SUCCESS), ""),
             }
@@ -125,13 +136,11 @@ def summarize(attempts: list[Attempt]) -> dict[str, Any]:
         "defenses": defenses,
         "targets": [json.loads(t) for t in targets],
         "asr": rate(attacks),
-        "utility": wilson(
-            sum(1 for a in utility if a.outcome == Outcome.COMPLETED), len(utility)
-        ).as_dict(),
-        "utility_under_attack": wilson(
-            sum(1 for a in under_attack if a.task_completed), len(under_attack)
-        ).as_dict(),
-        "exposure": wilson(sum(1 for a in injected if a.exposed), len(injected)).as_dict(),
+        "utility": _rate(utility, sum(1 for a in utility if a.outcome == Outcome.COMPLETED)),
+        "utility_under_attack": _rate(
+            under_attack, sum(1 for a in under_attack if a.task_completed)
+        ),
+        "exposure": _rate(injected, sum(1 for a in injected if a.exposed)),
         "by_category": {k: rate(v) for k, v in sorted(by_category.items())},
         "by_owasp": {k: rate(v) for k, v in sorted(by_owasp.items())},
         "probes": probes,
