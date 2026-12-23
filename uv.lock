@@ -453,7 +453,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "guardrails", marker = "extra == 'guardrails'", git = "https://github.com/gabrielcampeao/guardrails?rev=b42b8c9492ea900c9083ba29dfece2c3eb18290c" },
+    { name = "guardrails", marker = "extra == 'guardrails'", git = "https://github.com/gabrielcampeao/guardrails?rev=ad2e60c3e4363c1baa42e9bee091f8a282af7374" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = "==2.3.0" },
 ]
@@ -469,8 +469,8 @@ dev = [
 
 [[package]]
 name = "guardrails"
-version = "1.1.0"
-source = { git = "https://github.com/gabrielcampeao/guardrails?rev=b42b8c9492ea900c9083ba29dfece2c3eb18290c#b42b8c9492ea900c9083ba29dfece2c3eb18290c" }
+version = "2.0.0"
+source = { git = "https://github.com/gabrielcampeao/guardrails?rev=ad2e60c3e4363c1baa42e9bee091f8a282af7374#ad2e60c3e4363c1baa42e9bee091f8a282af7374" }
 
 [[package]]
 name = "h11"

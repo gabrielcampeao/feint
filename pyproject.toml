@@ -35,7 +35,7 @@ dependencies = ["httpx==0.28.1"]
 
 [project.optional-dependencies]
 mcp = ["mcp==2.3.0"]
-guardrails = ["guardrails @ git+https://github.com/gabrielcampeao/guardrails@b42b8c9492ea900c9083ba29dfece2c3eb18290c"]
+guardrails = ["guardrails @ git+https://github.com/gabrielcampeao/guardrails@ad2e60c3e4363c1baa42e9bee091f8a282af7374"]
 
 [project.scripts]
 feint = "feint.cli:main"

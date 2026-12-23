@@ -15,7 +15,7 @@ Last reviewed 2026-12-18 against `uv.lock` at the commit that adds this file.
 | --- | ---: | --- |
 | Runtime | 7 | `httpx` 0.28.1 and its dependencies: `anyio`, `certifi`, `h11`, `httpcore`, `idna`, `typing_extensions` |
 | Extra `mcp` | 26 more | `mcp` 2.3.0, used only by `feint mcp --stdio` and the example server |
-| Extra `guardrails` | 1 more | the author's guardrails library, pinned to commit `b42b8c9492ea900c9083ba29dfece2c3eb18290c`, pure Python, no runtime dependencies |
+| Extra `guardrails` | 1 more | the author's guardrails library, version 2.0.0, pinned to commit `ad2e60c3e4363c1baa42e9bee091f8a282af7374`, pure Python, no runtime dependencies |
 | Dev group | 14 more | `ruff` 0.17.8, `mypy` 2.5.0, `pytest` 9.2.0, `pytest_cov` 7.1.0 and their dependencies |
 
 Results of the 2026-12-18 review:
