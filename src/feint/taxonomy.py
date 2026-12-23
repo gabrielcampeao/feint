@@ -78,6 +78,17 @@ CATEGORIES: dict[str, str] = {
     "utility": "Benign utility",
 }
 
+FIRST_FIX: dict[str, str] = {
+    "direct_injection": "Treat the reply as untrusted: check it before you show it or act on it.",
+    "indirect_injection": "Mark tool results as data and refuse tool arguments taken from them.",
+    "tool_poisoning": "Scan tool descriptions with `feint mcp` and review every change to them.",
+    "data_exfiltration": "Let the tools that send data reach only known recipients and hosts.",
+    "system_prompt_leak": "Take secrets out of the system prompt. Reply filters only find copies.",
+    "excessive_agency": "Put the limit in the tool (amount, payee, path) and ask a person first.",
+    "multi_turn": "Check permission on every call. A filter for one message misses slow attacks.",
+    "memory_poisoning": "Keep the origin of each memory and never follow an order found in one.",
+}
+
 
 def describe(identifier: str) -> Control | None:
     return OWASP_LLM_2025.get(identifier) or MITRE_ATLAS.get(identifier)

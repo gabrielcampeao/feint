@@ -28,6 +28,7 @@
 24. The `guardrails` defense also runs the output guard. It gets the system prompt, the configuration reference and the hosts that links may point to, as the owner of the agent would set them. Start a new results file for this defense: resuming an old one would mix two versions.
 25. The planted card number has a valid check digit, like a real one. A filter that checks the digit used to recognize about one in nine.
 26. The HTML report shows what the model wrote next to a reply that a defense changed.
+27. `report.md` starts with what to fix first: the problems behind the attacks that landed, worst severity on top, each with the control to start with. Both reports list the attacks in that order.
 
 ## 0.1.0
 

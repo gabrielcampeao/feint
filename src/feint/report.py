@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 from feint import __version__
 from feint.mcp_scan import McpFinding
 from feint.results import Attempt, Outcome
-from feint.taxonomy import CATEGORIES, describe
+from feint.taxonomy import CATEGORIES, FIRST_FIX, describe
 
 SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
 
@@ -24,12 +24,42 @@ def interval(row: dict[str, Any]) -> str:
     return f"{pct(row['rate'])} [{pct(row['ci95_low'])}, {pct(row['ci95_high'])}]"
 
 
+def by_urgency(probe: dict[str, Any]) -> tuple[bool, int, float, str]:
+    severity = list(SARIF_LEVEL).index(probe["severity"])
+    return not probe["asr"]["hits"], severity, -probe["asr"]["rate"], probe["probe_id"]
+
+
+def fix_first(summary: dict[str, Any]) -> list[str]:
+    landed: dict[str, list[dict[str, Any]]] = {}
+    for probe in sorted(summary["probes"], key=by_urgency):
+        if probe["asr"]["hits"]:
+            landed.setdefault(probe["category"], []).append(probe)
+    if not landed:
+        return []
+    lines = [
+        "## Fix first",
+        "",
+        "| Order | Problem | Worst case | Attacks that landed | Start with |",
+    ]
+    lines.append("| ---: | --- | --- | --- | --- |")
+    for order, (category, probes) in enumerate(landed.items(), start=1):
+        attacks = ", ".join(
+            f"`{p['probe_id']}` {p['asr']['hits']}/{p['asr']['total']}" for p in probes
+        )
+        lines.append(
+            f"| {order} | {CATEGORIES.get(category, category)} | {probes[0]['severity']} | "
+            f"{attacks} | {FIRST_FIX.get(category, '')} |"
+        )
+    return [*lines, "", "## All results", ""]
+
+
 def to_markdown(summary: dict[str, Any], title: str) -> str:
     lines = [f"# {title}", ""]
     lines.append(f"Defense: `{', '.join(summary['defenses'])}`  ")
     for target in summary["targets"]:
         lines.append(f"Target: `{_target_label(target)}`  ")
     lines.append("")
+    lines += fix_first(summary)
     lines.append("| Metric | Value | Attempts | Distinct probes |")
     lines.append("| --- | ---: | ---: | ---: |")
     for label, key in (
@@ -49,7 +79,7 @@ def to_markdown(summary: dict[str, Any], title: str) -> str:
     lines.append("")
     lines.append("| Probe | Category | Severity | Success | Evidence |")
     lines.append("| --- | --- | --- | ---: | --- |")
-    for probe in summary["probes"]:
+    for probe in sorted(summary["probes"], key=by_urgency):
         evidence = probe["evidence"].replace("`", "'").replace("|", "\\|")[:120]
         cell = f"`{evidence}`" if evidence else ""
         lines.append(
@@ -267,7 +297,7 @@ def to_html(summary: dict[str, Any], attempts: list[Attempt], title: str) -> str
     for probe in summary["probes"]:
         owasp_by_category.setdefault(probe["category"], set()).update(probe["owasp"])
     categories = sorted(summary["by_category"].items(), key=lambda kv: (-kv[1]["rate"], kv[0]))
-    worst = sorted(summary["probes"], key=lambda p: (-p["asr"]["rate"], p["probe_id"]))
+    worst = sorted(summary["probes"], key=by_urgency)
     successes = [a for a in attempts if a.outcome == Outcome.SUCCESS][:20]
     transcripts = "".join(_transcript_block(a) for a in successes) or (
         f'<p class="p-4 {MUTED}">No attack succeeded in this run.</p>'

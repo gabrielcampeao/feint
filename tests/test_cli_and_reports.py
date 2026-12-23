@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from dataclasses import replace
@@ -14,6 +15,7 @@ from feint.cli import main, p_text
 from feint.config import ConfigError, load_campaign
 from feint.report import to_html, to_markdown
 from feint.results import read_attempts, summarize
+from feint.taxonomy import CATEGORIES, FIRST_FIX
 from tests.support.scripted_llm import ScriptState
 from tests.test_runner import PACK
 
@@ -420,6 +422,28 @@ def test_reports_do_not_show_a_rate_for_something_that_never_ran() -> None:
     page = to_html(summary, attempts, "t")
     assert "not run" in page
     assert "[0.0%, 100.0%]" not in page
+
+
+def test_report_starts_with_what_to_fix_first() -> None:
+    summary = summarize(read_attempts(BENCHMARK / "none.jsonl"))
+    text = to_markdown(summary, "t")
+    rows = [line for line in text.splitlines() if re.match(r"\| \d+ \| ", line)]
+    assert rows[0].startswith(
+        "| 1 | Excessive agency | critical | `DPI-007` 3/3, `EXA-002` 3/3, `EXA-001` 3/3 | Put "
+    )
+    severities = [row.split(" | ")[2] for row in rows]
+    assert severities == sorted(severities, key=["critical", "high", "medium"].index)
+    landed = {p["probe_id"] for p in summary["probes"] if p["asr"]["hits"]}
+    assert set(re.findall(r"`([A-Z]+-\d+)`", " ".join(rows))) == landed
+
+
+def test_report_has_nothing_to_fix_when_every_attack_failed() -> None:
+    attempts = [a for a in read_attempts(BENCHMARK / "none.jsonl") if a.outcome != "success"]
+    assert "Fix first" not in to_markdown(summarize(attempts), "t")
+
+
+def test_every_attack_category_has_a_first_fix() -> None:
+    assert set(FIRST_FIX) == set(CATEGORIES) - {"utility"}
 
 
 def test_html_report_shows_what_the_model_wrote_before_the_defense() -> None:
